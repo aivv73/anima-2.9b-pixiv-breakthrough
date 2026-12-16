@@ -184,15 +184,28 @@ def main() -> None:
     )
 
     items = [(img_dir / f"{p['id']}.png", p["prompt"]) for p in prompts]
-    results = engine.score_batch(items, max_workers=args.workers)
+    results = engine.score_batch(items, max_workers=args.workers, ignore_errors=True)
 
     per_item: Dict[str, Dict[str, Any]] = {}
     cat_rewards: Dict[str, List[float]] = defaultdict(list)
     axis_totals: Dict[str, List[float]] = defaultdict(list)
     defect_totals: Dict[str, List[float]] = defaultdict(list)
     total_tokens = 0
+    blocked_count = 0
 
     for p, r in zip(prompts, results):
+        if r is None:
+            blocked_count += 1
+            per_item[p["id"]] = {
+                "category": p["category"],
+                "blocked": True,
+                "composite_reward": 0.0,
+                "mean_confidence": 0.0,
+                "scores": {},
+                "defects": {"api_blocked": 1.0},
+                "input_tokens": 0,
+            }
+            continue
         per_item[p["id"]] = {
             "category": p["category"],
             "composite_reward": r.composite_reward,
@@ -216,7 +229,10 @@ def main() -> None:
             cand_img = img_dir / f"{p['id']}.png"
             base_img = baseline_dir / "images" / f"{p['id']}.png"
             if cand_img.exists() and base_img.exists():
-                pw = engine.compare_pair(cand_img, base_img, p["prompt"], debiased_swap=True)
+                try:
+                    pw = engine.compare_pair(cand_img, base_img, p["prompt"], debiased_swap=True)
+                except Exception:
+                    continue
                 per_item[p["id"]]["pairwise"] = {
                     "p_a_wins": pw.p_a_wins,
                     "p_tie": pw.p_tie,
@@ -230,10 +246,13 @@ def main() -> None:
                     pairwise_wins += 1
                 total_tokens += pw.input_tokens
 
+    scored_items = [x for x in per_item.values() if not x.get("blocked")]
     summary: Dict[str, Any] = {
         "run_name": args.run_name,
         "num_prompts": len(prompts),
-        "mean_composite_reward": sum(x["composite_reward"] for x in per_item.values()) / max(len(per_item), 1),
+        "num_scored": len(scored_items),
+        "num_api_blocked": blocked_count,
+        "mean_composite_reward": sum(x["composite_reward"] for x in scored_items) / max(len(scored_items), 1),
         "by_category": {k: sum(v) / len(v) for k, v in cat_rewards.items()},
         "mean_scores": {k: sum(v) / len(v) for k, v in axis_totals.items()},
         "mean_defects": {k: sum(v) / len(v) for k, v in defect_totals.items()},
