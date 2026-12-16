@@ -1,0 +1,194 @@
+"""Shared Anima-2.9B Diffusers utilities: exact Wan VAE normalization, 40-layer DoRA/LoRA, bucketing, and Flow Matching helpers."""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple
+
+import numpy as np
+import torch
+import torch.nn as nn
+from PIL import Image
+
+ASPECT_BUCKETS: List[Tuple[int, int]] = [
+    (768, 1280),
+    (832, 1216),
+    (896, 1152),
+    (1024, 1024),
+    (1152, 896),
+    (1216, 832),
+    (1280, 768),
+]
+
+
+def choose_aspect_bucket(width: int, height: int) -> Tuple[int, int]:
+    """Select the closest 1024px-area bucket divisible by 16."""
+    ar = width / max(height, 1)
+    return min(ASPECT_BUCKETS, key=lambda b: abs((b[0] / b[1]) - ar))
+
+
+def resize_and_center_crop(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
+    """Aspect-preserving resize + center crop to exact bucket dimensions."""
+    img = img.convert("RGB")
+    src_w, src_h = img.size
+    scale = max(target_w / src_w, target_h / src_h)
+    new_w = max(target_w, int(round(src_w * scale)))
+    new_h = max(target_h, int(round(src_h * scale)))
+    img = img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+    left = (new_w - target_w) // 2
+    top = (new_h - target_h) // 2
+    return img.crop((left, top, left + target_w, top + target_h))
+
+
+def get_wan_vae_stats(vae, device: torch.device, dtype: torch.dtype) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Return (latents_mean, latents_std) tensors matching AnimaTextToImagePipeline."""
+    z_dim = vae.config.z_dim
+    mean = torch.tensor(vae.config.latents_mean, device=device, dtype=dtype).view(1, z_dim, 1, 1, 1)
+    std = torch.tensor(vae.config.latents_std, device=device, dtype=dtype).view(1, z_dim, 1, 1, 1)
+    return mean, std
+
+
+@torch.no_grad()
+def encode_image_to_normalized_latent(
+    vae,
+    img: Image.Image,
+    target_w: int,
+    target_h: int,
+    device: torch.device,
+) -> torch.Tensor:
+    """Encode PIL image into normalized Anima Wan-VAE latent x_0 of shape [1, 16, 1, H//8, W//8] (float32)."""
+    cropped = resize_and_center_crop(img, target_w, target_h)
+    arr = np.asarray(cropped, dtype=np.float32) / 127.5 - 1.0  # [-1, 1]
+    tensor = torch.from_numpy(arr).permute(2, 0, 1).unsqueeze(0).unsqueeze(2)  # [1, 3, 1, H, W]
+    tensor = tensor.to(device=device, dtype=vae.dtype)
+
+    posterior = vae.encode(tensor).latent_dist
+    z = posterior.mode().float()  # deterministic clean latent for caching
+    mean, std = get_wan_vae_stats(vae, device=device, dtype=torch.float32)
+    x_0 = (z - mean) / std
+    return x_0
+
+
+def sample_flow_sigmas(
+    batch_size: int,
+    device: torch.device,
+    shift: float = 3.0,
+    mean: float = 0.0,
+    std: float = 1.0,
+) -> torch.Tensor:
+    """Logit-normal timestep sampling with FlowMatch shift=3.0 (matching Anima scheduler)."""
+    u = torch.sigmoid(torch.randn(batch_size, device=device, dtype=torch.float32) * std + mean)
+    sigma = (shift * u) / (1.0 + (shift - 1.0) * u)
+    return sigma.clamp(1e-4, 1.0 - 1e-4)
+
+
+def attach_40layer_dora(
+    transformer: nn.Module,
+    rank: int = 64,
+    alpha: int = 64,
+    use_dora: bool = True,
+    dropout: float = 0.0,
+):
+    """Attach PEFT LoRA/DoRA across ALL 40 CosmosTransformer3DModel blocks (attention + FFN)."""
+    from peft import LoraConfig, get_peft_model
+
+    target_modules = [
+        "to_q",
+        "to_k",
+        "to_v",
+        "to_out.0",
+        "ff.net.0.proj",
+        "ff.net.2",
+    ]
+    cfg = LoraConfig(
+        r=rank,
+        lora_alpha=alpha,
+        lora_dropout=dropout,
+        use_dora=use_dora,
+        target_modules=target_modules,
+        init_lora_weights="gaussian",
+    )
+    peft_model = get_peft_model(transformer, cfg)
+    peft_model.print_trainable_parameters()
+    return peft_model
+
+
+def load_anima_pipeline(
+    model_id: str = "CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers",
+    lora_path: Optional[str] = None,
+    merge_lora: bool = False,
+    dtype: torch.dtype = torch.bfloat16,
+    device: str = "cuda",
+):
+    """Load Anima-2.9B Diffusers pipeline with optional PEFT adapter + llm_adapter weights."""
+    from diffusers import DiffusionPipeline
+    from peft import PeftModel
+
+    pipe = DiffusionPipeline.from_pretrained(
+        model_id,
+        trust_remote_code=True,
+        torch_dtype=dtype,
+    )
+    if lora_path:
+        lp = Path(lora_path)
+        adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
+        pipe.transformer = PeftModel.from_pretrained(pipe.transformer, str(adapter_dir))
+        if merge_lora:
+            pipe.transformer = pipe.transformer.merge_and_unload()
+        llm_adapter_ckpt = lp / "llm_adapter.pt"
+        if llm_adapter_ckpt.exists():
+            state = torch.load(llm_adapter_ckpt, map_location="cpu", weights_only=True)
+            pipe.llm_adapter.load_state_dict(state, strict=True)
+            print(f"Loaded harmonized llm_adapter from {llm_adapter_ckpt}")
+
+    pipe.to(device)
+    return pipe
+
+
+def save_anima_checkpoint(
+    out_dir: Path,
+    transformer,
+    llm_adapter: Optional[nn.Module] = None,
+    meta: Optional[Dict] = None,
+) -> None:
+    """Save PEFT transformer adapter + optional llm_adapter + metadata cleanly."""
+    import json
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    transformer.save_pretrained(str(out_dir / "transformer_lora"))
+    if llm_adapter is not None:
+        torch.save(llm_adapter.state_dict(), out_dir / "llm_adapter.pt")
+    if meta is not None:
+        (out_dir / "train_meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+
+
+def export_merged_diffusers_and_safetensors(
+    model_id: str,
+    stage_checkpoints: List[str],
+    export_dir: Path,
+    dtype: torch.dtype = torch.bfloat16,
+) -> None:
+    """Merge sequential Stage 1 + Stage 2 adapters into full Anima-2.9B weights and save."""
+    from diffusers import DiffusionPipeline
+    from peft import PeftModel
+    from safetensors.torch import save_file
+
+    pipe = DiffusionPipeline.from_pretrained(model_id, trust_remote_code=True, torch_dtype=dtype)
+    for ckpt in stage_checkpoints:
+        lp = Path(ckpt)
+        adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
+        print(f"Merging adapter from {adapter_dir}...")
+        pipe.transformer = PeftModel.from_pretrained(pipe.transformer, str(adapter_dir))
+        pipe.transformer = pipe.transformer.merge_and_unload()
+        llm_ckpt = lp / "llm_adapter.pt"
+        if llm_ckpt.exists():
+            pipe.llm_adapter.load_state_dict(torch.load(llm_ckpt, map_location="cpu", weights_only=True))
+
+    export_dir.mkdir(parents=True, exist_ok=True)
+    pipe.save_pretrained(str(export_dir / "diffusers_merged"))
+
+    # Also export merged transformer weights as a single safetensors file
+    state_dict = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
+    save_file(state_dict, str(export_dir / "anima-2.9b-pixiv-breakthrough-transformer.safetensors"))
+    print(f"Exported merged Diffusers pipeline & safetensors to {export_dir}")

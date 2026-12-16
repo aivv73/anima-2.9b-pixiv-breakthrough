@@ -1,0 +1,73 @@
+# Central configuration for Anima-2.9B Pixiv 2D Waifu Breakthrough Pipeline (Track 2)
+
+models:
+  base_diffusers: "CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers"
+  base_single_file: "Gazingstars123/Anima-2.9B"
+  decision_model: "gemini-decision-2"
+  caption_model: "gemini-4-hydrogen"
+  embedding_model: "gemini-embedding-2"
+
+style_target:
+  name: "pixiv_2d_pure"
+  description: "Top-tier Japanese 2D Pixiv anime illustration; strictly anti-2.5D/CGI/semi-realistic."
+  rating_scope: "general" # general / sensitive artistic anime (filtered for API & dataset cleanliness)
+
+reward:
+  # Weights for scalar composite reward (all rubric scores are in [0, 1], noul defects in [0, 1])
+  positive_weights:
+    pixiv_2d_aesthetic: 0.30
+    face_eyes_craft: 0.22
+    hands_anatomy: 0.22
+    prompt_adherence: 0.16
+    composition_lighting: 0.10
+  penalty_weights:
+    is_25d_or_3d_plastic: 0.45       # HARD penalty against 2.5D / glossy CGI / semi-realistic skin
+    has_anatomy_or_hand_defect: 0.35 # Broken fingers, extra limbs, distorted joints
+    has_face_defect: 0.25            # Crossed/asymmetric eyes, melted mouth
+    has_artifacts_or_text: 0.20      # Watermarks, garbled text, JPEG noise, blurry patches
+  min_confidence: 0.55
+  pairwise_min_margin: 0.12          # Minimum |P(A>B) - 0.5| * 2 for accepting DPO pairs
+
+curation:
+  danbooru_repo: "deepghs/danbooru2024-webp-4Mpixel"
+  candidate_pool_size: 25000
+  target_golden_size: 8000
+  min_width: 1024
+  min_height: 1024
+  min_danbooru_score: 60
+  dedup_cosine_threshold: 0.92       # Gemini Embedding-2 multimodal similarity threshold
+
+stage1_sft:
+  # Harmonizes all 40 CosmosTransformer3DModel blocks + AnimaLLMAdapter
+  resolution_area: 1048576           # 1024x1024 equivalent area with aspect-ratio bucketing
+  lora_rank: 64
+  lora_alpha: 64
+  use_dora: true
+  train_llm_adapter: true
+  learning_rate: 8.0e-5
+  llm_adapter_lr: 2.0e-5
+  batch_size: 4
+  grad_accum: 4                      # Effective batch size = 16
+  epochs: 2
+  timestep_shift: 3.0
+  logit_normal_mean: 0.0
+  logit_normal_std: 1.0
+  ema_decay: 0.995
+  save_every_steps: 250
+
+stage2_flow_dpo:
+  # Iterative Flow-DPO with Gemini Decision-2 margin weighting
+  iterations: 2
+  prompts_per_iteration: 1500
+  rollouts_per_prompt: 6
+  lora_rank: 64
+  lora_alpha: 64
+  use_dora: true
+  beta_dpo: 2500.0                   # Flow-matching MSE scale beta (tuned for unit-variance latents)
+  sft_anchor_weight: 0.05            # Preserves crisp 2D Pixiv lineart
+  learning_rate: 2.0e-5
+  batch_size: 2                      # 2 pairs = 4 forward passes
+  grad_accum: 8                      # Effective batch size = 16 pairs
+  epochs: 1
+  min_reward_gap: 0.08
+  diversity_penalty_weight: 0.15     # Anti-mode-collapse via Gemini Embedding-2

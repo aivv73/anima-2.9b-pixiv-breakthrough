@@ -1,0 +1,290 @@
+[
+  {
+    "id": "p01",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1001,
+    "prompt": "masterpiece, newest, 1girl, solo, silver long hair, crimson eyes, delicate eyelashes, looking at viewer, gentle smile, white ruffled blouse, blue ribbon, spring cherry blossom petals drifting in soft wind, pure 2D Japanese anime illustration, crisp cel lineart, painterly pastel coloring, bright airy sky background"
+  },
+  {
+    "id": "p02",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1002,
+    "prompt": "masterpiece, newest, 1girl, solo, short navy blue bob hair, golden amber eyes, smug confident grin, black turtleneck sweater, silver hoop earrings, dramatic diagonal shadow across face, sharp expressive 2D Pixiv anime art style, vibrant turquoise accent highlights"
+  },
+  {
+    "id": "p03",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1003,
+    "prompt": "masterpiece, newest, 1girl, solo, twin-tails blonde hair, emerald green eyes, slightly blushing, surprised expression, classic Japanese sailor uniform, classroom window beside her, crisp flat-to-painterly 2D anime illustration, clean ink lines, nostalgic summer clouds outside"
+  },
+  {
+    "id": "p04",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1004,
+    "prompt": "masterpiece, newest, 1girl, solo, wavy lavender hair with star hairpins, sleepy violet eyes, cozy oversized cream knit cardigan, close-up portrait, soft watercolor-inspired 2D Pixiv anime illustration, delicate blush, clean hair strands"
+  },
+  {
+    "id": "p05",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1005,
+    "prompt": "masterpiece, newest, 1girl, solo, jet black hime-cut hair, sharp icy blue eyes, traditional red and gold kimono with floral embroidery, calm regal expression, flat gold leaf clouds in background, refined modern Japanese 2D anime illustration"
+  },
+  {
+    "id": "p06",
+    "category": "portraits_2d_craft",
+    "width": 896,
+    "height": 1152,
+    "seed": 1006,
+    "prompt": "masterpiece, newest, 1girl, solo, fiery orange messy ponytail, bright teal eyes, band-aid on cheek, energetic wink, sporty cropped jacket, bold graphic 2D anime character art, crisp ink outlines, vibrant cel shading"
+  },
+  {
+    "id": "h01",
+    "category": "hands_gestures",
+    "width": 896,
+    "height": 1152,
+    "seed": 2001,
+    "prompt": "masterpiece, newest, 1girl, solo, chestnut brown hair, warm hazel eyes, holding a delicate porcelain teacup with both hands near her chest, steam rising softly, cafe table, lace dress, crisp 2D Pixiv anime illustration, carefully drawn five-finger hands"
+  },
+  {
+    "id": "h02",
+    "category": "hands_gestures",
+    "width": 896,
+    "height": 1152,
+    "seed": 2002,
+    "prompt": "masterpiece, newest, 1girl, solo, pastel pink twin-tails, sparkling cyan eyes, making a cheerful peace sign with her right hand beside her cheek and holding a strawberry crepe in her left hand, Harajuku street background, vibrant pure 2D anime art"
+  },
+  {
+    "id": "h03",
+    "category": "hands_gestures",
+    "width": 896,
+    "height": 1152,
+    "seed": 2003,
+    "prompt": "masterpiece, newest, 1girl, solo, dark green braided hair, red-framed glasses, adjusting her glasses with her index and middle fingers, holding an open hardcover book in her other arm, sunlit university library, crisp 2D anime illustration"
+  },
+  {
+    "id": "h04",
+    "category": "hands_gestures",
+    "width": 1024,
+    "height": 1024,
+    "seed": 2004,
+    "prompt": "masterpiece, newest, 1girl, solo, long flowing white hair, closed peaceful eyes, playing a wooden violin, left fingers pressing strings accurately, right hand holding violin bow cleanly, concert hall stage spotlight, elegant 2D Pixiv anime illustration"
+  },
+  {
+    "id": "h05",
+    "category": "hands_gestures",
+    "width": 896,
+    "height": 1152,
+    "seed": 2005,
+    "prompt": "masterpiece, newest, 1girl, solo, ash blonde wavy hair, sapphire eyes, delicately holding a single blue rose stem between her fingers near her lips, gothic Victorian lace blouse, pure 2D anime linework and rich painterly shading"
+  },
+  {
+    "id": "h06",
+    "category": "hands_gestures",
+    "width": 896,
+    "height": 1152,
+    "seed": 2006,
+    "prompt": "masterpiece, newest, 1girl, solo, black hair, amber eyes, tying her own hair into a high ponytail with both hands raised behind her head, holding a red hair ribbon lightly between her lips, sunlit bedroom morning light, clean 2D anime art"
+  },
+  {
+    "id": "d01",
+    "category": "dynamic_poses",
+    "width": 1152,
+    "height": 896,
+    "seed": 3001,
+    "prompt": "masterpiece, newest, 1girl, solo, full body, dynamic mid-air leap across Tokyo rooftops at twilight, flowing red scarf, pleated skirt and dark jacket fluttering in wind, intense determined expression, wide dynamic perspective, top-tier 2D anime key visual"
+  },
+  {
+    "id": "d02",
+    "category": "dynamic_poses",
+    "width": 896,
+    "height": 1152,
+    "seed": 3002,
+    "prompt": "masterpiece, newest, 1girl, solo, knight princess in ornate white and navy fantasy armor with flowing cape, drawing a gleaming silver katana in a low battle stance, glowing blue embers swirling around, crisp dynamic 2D Pixiv anime illustration"
+  },
+  {
+    "id": "d03",
+    "category": "dynamic_poses",
+    "width": 1152,
+    "height": 896,
+    "seed": 3003,
+    "prompt": "masterpiece, newest, 1girl, solo, lounging sideways on a plush velvet sofa, legs tucked comfortably, resting chin on hand while reading a manga volume, afternoon sunlight streaming through sheer curtains, cozy detailed 2D anime illustration"
+  },
+  {
+    "id": "d04",
+    "category": "dynamic_poses",
+    "width": 896,
+    "height": 1152,
+    "seed": 3004,
+    "prompt": "masterpiece, newest, 1girl, solo, spinning joyfully in a flowing summer sundress on a coastal train platform, straw hat held against the breeze, looking back over her shoulder with a radiant smile, sparkling ocean horizon, pure 2D anime art"
+  },
+  {
+    "id": "d05",
+    "category": "dynamic_poses",
+    "width": 896,
+    "height": 1152,
+    "seed": 3005,
+    "prompt": "masterpiece, newest, 1girl, solo, sitting cross-legged on a floating broomstick high above a glowing fantasy clocktower city, witch hat tilted, playful smirk, billowing star-patterned cloak, crisp 2D Pixiv illustration"
+  },
+  {
+    "id": "d06",
+    "category": "dynamic_poses",
+    "width": 1024,
+    "height": 1024,
+    "seed": 3006,
+    "prompt": "masterpiece, newest, 1girl, solo, skating gracefully on a frozen pond, arms outstretched for balance, white fur-trimmed winter coat and plaid scarf trailing behind, snow crystals sparkling, lively pure 2D anime illustration"
+  },
+  {
+    "id": "l01",
+    "category": "lighting_atmosphere",
+    "width": 1152,
+    "height": 896,
+    "seed": 4001,
+    "prompt": "masterpiece, newest, 1girl, solo, standing by a chain-link school rooftop fence at golden hour sunset, intense warm orange rim light outlining her windblown dark hair and white shirt, dramatic purple clouds, cinematic 2D anime background art"
+  },
+  {
+    "id": "l02",
+    "category": "lighting_atmosphere",
+    "width": 896,
+    "height": 1152,
+    "seed": 4002,
+    "prompt": "masterpiece, newest, 1girl, solo, holding a transparent vinyl umbrella on a rainy Shinjuku crosswalk at night, magenta and cyan neon reflections glistening on wet asphalt, serene melancholic gaze, pure 2D anime illustration with atmospheric lighting"
+  },
+  {
+    "id": "l03",
+    "category": "lighting_atmosphere",
+    "width": 1024,
+    "height": 1024,
+    "seed": 4003,
+    "prompt": "masterpiece, newest, 1girl, solo, elf shrine maiden standing beneath ancient cedar trees, dappled golden forest sunlight filtering through green leaves, floating fireflies, crisp 2D Pixiv fantasy anime art"
+  },
+  {
+    "id": "l04",
+    "category": "lighting_atmosphere",
+    "width": 896,
+    "height": 1152,
+    "seed": 4004,
+    "prompt": "masterpiece, newest, 1girl, solo, standing inside a grand cathedral with towering stained glass windows casting vivid rainbow light beams across her white ceremonial dress and silver hair, ethereal pure 2D anime illustration"
+  },
+  {
+    "id": "l05",
+    "category": "lighting_atmosphere",
+    "width": 1152,
+    "height": 896,
+    "seed": 4005,
+    "prompt": "masterpiece, newest, 1girl, solo, wearing a floral indigo yukata at a Japanese summer night festival, warm glowing paper lanterns lining the street, soft distant fireworks blooming in the dark sky, pure 2D Pixiv anime art"
+  },
+  {
+    "id": "l06",
+    "category": "lighting_atmosphere",
+    "width": 1024,
+    "height": 1024,
+    "seed": 4006,
+    "prompt": "masterpiece, newest, 1girl, solo, late-night illustrator sitting at a cluttered wooden desk lit only by a warm amber desk lamp and cool blue monitor glow, headphones around neck, sipping iced coffee, cozy slice-of-life 2D anime art"
+  },
+  {
+    "id": "m01",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5001,
+    "prompt": "masterpiece, newest, 2girls, two anime girls sharing earbuds on a quiet train seat; the girl on the left has short crimson hair, green eyes, and a black blazer; the girl on the right has long blonde hair, blue eyes, and a cream sweater; warm afternoon window light, crisp pure 2D Pixiv anime illustration"
+  },
+  {
+    "id": "m02",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5002,
+    "prompt": "masterpiece, newest, 2girls, two fantasy adventurer girls high-fiving after a quest in a bustling cobblestone town square; left girl is a tall silver-haired mage in a blue hat; right girl is a petite brown-haired archer in a green cloak; lively pure 2D anime illustration"
+  },
+  {
+    "id": "m03",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5003,
+    "prompt": "masterpiece, newest, 2girls, two shrine maidens sweeping autumn maple leaves on stone temple steps, one laughing with long black hair and red hakama, the other with short white hair holding a bamboo broom, warm crisp 2D Pixiv anime art"
+  },
+  {
+    "id": "m04",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5004,
+    "prompt": "masterpiece, newest, 2girls, two best friends clinking iced matcha lattes across a sunlit patisserie table filled with pastel cakes, left girl has lavender hair in a side braid, right girl has peach bob hair and round glasses, bright pure 2D anime illustration"
+  },
+  {
+    "id": "m05",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5005,
+    "prompt": "masterpiece, newest, 2girls, back-to-back battle pose in a neon cyberpunk alley, left girl has cyan twin-tails wielding dual energy daggers, right girl has fiery red ponytail holding a futuristic sniper rifle, razor-sharp 2D anime key visual"
+  },
+  {
+    "id": "m06",
+    "category": "multi_character",
+    "width": 1152,
+    "height": 896,
+    "seed": 5006,
+    "prompt": "masterpiece, newest, 2girls, two girls watching fireworks from a grassy riverside embankment, left girl pointing enthusiastically at the night sky in a pink yukata, right girl with navy hair smiling softly beside her, authentic 2D Pixiv anime illustration"
+  },
+  {
+    "id": "n01",
+    "category": "natural_language_hybrid",
+    "width": 896,
+    "height": 1152,
+    "seed": 6001,
+    "prompt": "masterpiece, newest, 1girl, solo. A pure 2D Japanese anime illustration of a young astronomer with starry indigo hair and bright gold eyes leaning over an antique brass telescope on an open observatory balcony. She wears a navy capelet pinned with a crescent moon brooch, while a crisp milky way stretches across the deep twilight sky."
+  },
+  {
+    "id": "n02",
+    "category": "natural_language_hybrid",
+    "width": 1024,
+    "height": 1024,
+    "seed": 6002,
+    "prompt": "masterpiece, newest, 1girl, solo. In crisp modern Pixiv 2D anime art style, a cheerful florist girl with braided honey-blonde hair and a linen apron arranges sunflowers and white hydrangeas inside a sunlit glass greenhouse, tiny water droplets sparkling on the petals."
+  },
+  {
+    "id": "n03",
+    "category": "natural_language_hybrid",
+    "width": 896,
+    "height": 1152,
+    "seed": 6003,
+    "prompt": "masterpiece, newest, 1girl, solo. An expressive 2D anime cover illustration of a cool cyberpunk courier girl with asymmetrical white-and-black hair and vivid ruby eyes sitting on a sleek yellow scooter, chewing a lollipop while holographic kanji billboards glow softly behind her."
+  },
+  {
+    "id": "n04",
+    "category": "natural_language_hybrid",
+    "width": 1152,
+    "height": 896,
+    "seed": 6004,
+    "prompt": "masterpiece, newest, 1girl, solo. Pure 2D painterly Japanese anime illustration of a quiet pianist with long flowing emerald hair seated at a grand piano inside a sunlit abandoned conservatory overgrown with ivy and white roses, petals resting on the ivory keys."
+  },
+  {
+    "id": "n05",
+    "category": "natural_language_hybrid",
+    "width": 896,
+    "height": 1152,
+    "seed": 6005,
+    "prompt": "masterpiece, newest, 1girl, solo. Clean cel-shaded 2D Pixiv illustration of a mischievous kitsune girl with fluffy white fox ears, golden eyes, and a vermilion haori jacket perched on a wooden torii gate under a huge luminous harvest moon."
+  },
+  {
+    "id": "n06",
+    "category": "natural_language_hybrid",
+    "width": 896,
+    "height": 1152,
+    "seed": 6006,
+    "prompt": "masterpiece, newest, 1girl, solo. High-craft 2D anime illustration of a weary yet smiling alchemist girl with messy teal hair, goggles pushed up on her forehead, holding a glowing amber potion flask in a cozy cluttered workshop filled with glass bottles and parchment scrolls."
+  }
+]
