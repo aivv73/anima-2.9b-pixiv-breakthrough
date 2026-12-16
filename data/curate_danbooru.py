@@ -182,10 +182,11 @@ def main() -> None:
         description="Streaming Golden 2D Pixiv curator via cheesechaser + Decision-2 + Embedding-2."
     )
     parser.add_argument("--work-dir", required=True, help="Working directory for images, caches, and manifests")
-    parser.add_argument("--repo-id", default="deepghs/danbooru2024-webp-4Mpixel")
-    parser.add_argument("--candidate-limit", type=int, default=16000)
+    parser.add_argument("--repo-id", default="deepghs/danbooru2024-sfw")
+    parser.add_argument("--candidate-limit", type=int, default=18000)
     parser.add_argument("--target-golden", type=int, default=7000)
-    parser.add_argument("--chunk-size", type=int, default=400, help="Download+score chunk size to keep disk low")
+    parser.add_argument("--chunk-size", type=int, default=300, help="Download+score chunk size to keep disk low")
+    parser.add_argument("--max-save-side", type=int, default=1536, help="Max pixel side for saved golden WebP")
     parser.add_argument("--min-score", type=int, default=50)
     parser.add_argument("--min-side", type=int, default=1024)
     parser.add_argument("--min-id", type=int, default=4200000)
@@ -199,8 +200,9 @@ def main() -> None:
     parser.add_argument("--skip-embed-dedup", action="store_true")
     args = parser.parse_args()
 
-    from cheesechaser.datapool import Danbooru2024WebpDataPool
+    from cheesechaser.datapool import Danbooru2024SfwDataPool, Danbooru2024WebpDataPool
     from huggingface_hub import hf_hub_download
+    from PIL import Image
 
     work_dir = Path(args.work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -246,7 +248,11 @@ def main() -> None:
     desired_pool = int(args.target_golden * (1.25 if not args.skip_embed_dedup else 1.0))
     todo = [c for c in candidates if c["id"] not in processed_ids]
 
-    pool = Danbooru2024WebpDataPool()
+    pool = (
+        Danbooru2024WebpDataPool()
+        if "webp" in args.repo_id.lower()
+        else Danbooru2024SfwDataPool()
+    )
     reward_engine = DecisionRewardEngine(cache_path=work_dir / "curation_decision_cache.sqlite")
 
     total_tokens = 0
@@ -325,11 +331,22 @@ def main() -> None:
                 entry["decision_defects"] = res.defects
 
                 if ok:
-                    dst = kept_dir / fp.name
-                    fp.replace(dst)
-                    entry["image_path"] = str(dst)
-                    passed.append(entry)
-                    chunk_passed += 1
+                    dst = kept_dir / f"{cid}.webp"
+                    try:
+                        with Image.open(fp) as im:
+                            im = im.convert("RGB")
+                            if max(im.size) > args.max_save_side:
+                                im.thumbnail((args.max_save_side, args.max_save_side), Image.Resampling.LANCZOS)
+                            im.save(dst, format="WEBP", quality=92, method=4)
+                        fp.unlink(missing_ok=True)
+                        entry["image_path"] = str(dst)
+                        passed.append(entry)
+                        chunk_passed += 1
+                    except Exception as conv_err:
+                        fp.unlink(missing_ok=True)
+                        entry["passed"] = False
+                        entry["reject_reason"] = f"decode_err:{conv_err}"
+                        entry["image_path"] = ""
                 else:
                     fp.unlink(missing_ok=True)
                     entry["image_path"] = ""

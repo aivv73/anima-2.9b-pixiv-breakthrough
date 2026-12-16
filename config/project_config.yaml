@@ -29,9 +29,9 @@ reward:
   pairwise_min_margin: 0.12          # Minimum |P(A>B) - 0.5| * 2 for accepting DPO pairs
 
 curation:
-  danbooru_repo: "deepghs/danbooru2024-webp-4Mpixel"
-  candidate_pool_size: 25000
-  target_golden_size: 8000
+  danbooru_repo: "deepghs/danbooru2024-sfw"
+  candidate_pool_size: 18000
+  target_golden_size: 7000
   min_width: 1024
   min_height: 1024
   min_danbooru_score: 60
