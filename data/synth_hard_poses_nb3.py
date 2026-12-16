@@ -257,8 +257,8 @@ def main() -> None:
     parser.add_argument("--golden-manifest", required=True, help="Real golden_manifest.jsonl for 2D Pixiv style refs")
     parser.add_argument("--work-dir", required=True)
     parser.add_argument("--count", type=int, default=500, help="Number of hard-pose images (~$8.40 in Batch for 500)")
-    parser.add_argument("--max-25d", type=float, default=0.18, help="Ultra-strict anti-2.5D gate for synthetic images")
-    parser.add_argument("--min-hands", type=float, default=0.75, help="Require crisp anatomy/hands")
+    parser.add_argument("--max-25d", type=float, default=0.22, help="Strict anti-2.5D gate for synthetic images")
+    parser.add_argument("--min-hands", type=float, default=0.68, help="Require crisp anatomy/hands")
     parser.add_argument("--workers", type=int, default=24)
     args = parser.parse_args()
 
