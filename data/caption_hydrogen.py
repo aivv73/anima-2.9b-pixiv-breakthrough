@@ -51,22 +51,24 @@ def _call_hydrogen(
     api_key: str,
     parts: List[Dict[str, Any]],
     system_instruction: Optional[str] = None,
-    model: str = "gemini-4-hydrogen",
-    thinking_level: str = "LOW",
-    max_output_tokens: int = 1536,
+    model: str = "gemini-3.5-flash-lite",
+    thinking_level: Optional[str] = None,
+    max_output_tokens: int = 1024,
     temperature: float = 0.4,
     response_mime_type: Optional[str] = None,
 ) -> str:
+    gen_cfg: Dict[str, Any] = {
+        "temperature": temperature,
+        "maxOutputTokens": max_output_tokens,
+    }
+    if thinking_level and "gemini-4" in model:
+        gen_cfg["thinkingConfig"] = {"thinkingLevel": thinking_level}
+    if response_mime_type:
+        gen_cfg["responseMimeType"] = response_mime_type
     payload: Dict[str, Any] = {
         "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {
-            "temperature": temperature,
-            "maxOutputTokens": max_output_tokens,
-            "thinkingConfig": {"thinkingLevel": thinking_level},
-        },
+        "generationConfig": gen_cfg,
     }
-    if response_mime_type:
-        payload["generationConfig"]["responseMimeType"] = response_mime_type
     if system_instruction:
         payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
 
@@ -278,8 +280,8 @@ def batch_caption_manifest(
                         ],
                         "generationConfig": {
                             "temperature": 0.35,
-                            "maxOutputTokens": 1536,
-                            "thinkingConfig": {"thinkingLevel": "LOW"},
+                            "maxOutputTokens": 1536 if "gemini-4" in model else 384,
+                            **({"thinkingConfig": {"thinkingLevel": "LOW"}} if "gemini-4" in model else {}),
                         },
                     },
                 }
