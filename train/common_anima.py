@@ -121,15 +121,49 @@ def load_anima_pipeline(
     dtype: torch.dtype = torch.bfloat16,
     device: str = "cuda",
 ):
-    """Load Anima-2.9B Diffusers pipeline with optional PEFT adapter + llm_adapter weights."""
-    from diffusers import DiffusionPipeline
+    """Load Anima-2.9B Diffusers pipeline explicitly (handles custom pipeline.py + AnimaLLMAdapter)."""
+    import importlib.util
+    import sys
+    from diffusers import AutoencoderKLWan, CosmosTransformer3DModel, FlowMatchEulerDiscreteScheduler
+    from huggingface_hub import snapshot_download
     from peft import PeftModel
+    from transformers import AutoModel, AutoTokenizer, T5TokenizerFast
 
-    pipe = DiffusionPipeline.from_pretrained(
-        model_id,
-        trust_remote_code=True,
-        torch_dtype=dtype,
+    local_dir = Path(model_id)
+    if not local_dir.exists():
+        local_dir = Path(snapshot_download(repo_id=model_id))
+
+    def _load_py_module(mod_name: str, file_path: Path):
+        spec = importlib.util.spec_from_file_location(mod_name, str(file_path))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[mod_name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    llm_mod = _load_py_module("modeling_llm_adapter", local_dir / "llm_adapter" / "modeling_llm_adapter.py")
+    pipe_mod = _load_py_module("anima_pipeline_custom", local_dir / "pipeline.py")
+
+    AnimaLLMAdapter = llm_mod.AnimaLLMAdapter
+    AnimaTextToImagePipeline = pipe_mod.AnimaTextToImagePipeline
+
+    text_encoder = AutoModel.from_pretrained(str(local_dir / "text_encoder"), torch_dtype=dtype)
+    tokenizer = AutoTokenizer.from_pretrained(str(local_dir / "tokenizer"))
+    t5_tokenizer = T5TokenizerFast.from_pretrained(str(local_dir / "t5_tokenizer"))
+    llm_adapter = AnimaLLMAdapter.from_pretrained(str(local_dir / "llm_adapter"), torch_dtype=dtype)
+    transformer = CosmosTransformer3DModel.from_pretrained(str(local_dir / "transformer"), torch_dtype=dtype)
+    vae = AutoencoderKLWan.from_pretrained(str(local_dir / "vae"), torch_dtype=dtype)
+    scheduler = FlowMatchEulerDiscreteScheduler.from_pretrained(str(local_dir / "scheduler"))
+
+    pipe = AnimaTextToImagePipeline(
+        text_encoder=text_encoder,
+        tokenizer=tokenizer,
+        t5_tokenizer=t5_tokenizer,
+        llm_adapter=llm_adapter,
+        transformer=transformer,
+        vae=vae,
+        scheduler=scheduler,
     )
+
     if lora_path:
         lp = Path(lora_path)
         adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
@@ -170,11 +204,13 @@ def export_merged_diffusers_and_safetensors(
     dtype: torch.dtype = torch.bfloat16,
 ) -> None:
     """Merge sequential Stage 1 + Stage 2 adapters into full Anima-2.9B weights and save."""
-    from diffusers import DiffusionPipeline
+    import shutil
+    from huggingface_hub import snapshot_download
     from peft import PeftModel
     from safetensors.torch import save_file
 
-    pipe = DiffusionPipeline.from_pretrained(model_id, trust_remote_code=True, torch_dtype=dtype)
+    src_dir = Path(model_id) if Path(model_id).exists() else Path(snapshot_download(repo_id=model_id))
+    pipe = load_anima_pipeline(model_id=str(src_dir), dtype=dtype, device="cpu")
     for ckpt in stage_checkpoints:
         lp = Path(ckpt)
         adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
@@ -186,9 +222,16 @@ def export_merged_diffusers_and_safetensors(
             pipe.llm_adapter.load_state_dict(torch.load(llm_ckpt, map_location="cpu", weights_only=True))
 
     export_dir.mkdir(parents=True, exist_ok=True)
-    pipe.save_pretrained(str(export_dir / "diffusers_merged"))
+    merged_dir = export_dir / "diffusers_merged"
+    pipe.save_pretrained(str(merged_dir))
+    # Preserve custom pipeline.py and modeling_llm_adapter.py so merged dir loads identically
+    shutil.copy2(src_dir / "pipeline.py", merged_dir / "pipeline.py")
+    (merged_dir / "llm_adapter").mkdir(parents=True, exist_ok=True)
+    shutil.copy2(
+        src_dir / "llm_adapter" / "modeling_llm_adapter.py",
+        merged_dir / "llm_adapter" / "modeling_llm_adapter.py",
+    )
 
-    # Also export merged transformer weights as a single safetensors file
     state_dict = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
     save_file(state_dict, str(export_dir / "anima-2.9b-pixiv-breakthrough-transformer.safetensors"))
     print(f"Exported merged Diffusers pipeline & safetensors to {export_dir}")
