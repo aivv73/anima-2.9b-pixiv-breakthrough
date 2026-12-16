@@ -37,9 +37,13 @@ GEN_ENDPOINT_TMPL = f"{API_BASE}/v1beta/models/{{model}}:generateContent"
 BATCH_ENDPOINT_TMPL = f"{API_BASE}/v1beta/models/{{model}}:batchGenerateContent"
 
 CAPTION_SYSTEM_PROMPT = """You are an expert anime art archivist creating training captions for Anima-2.9B (a pure 2D Japanese Pixiv anime diffusion model).
-Given an anime illustration and its metadata tags, produce ONE concise, accurate hybrid caption following this exact structure:
-1. Start with clean comma-separated tags: character count (e.g., 1girl, solo or 2girls), character name + series/copyright ONLY if provided in metadata, and 6-12 core visual tags (hair, eyes, outfit, pose, setting). NEVER include score tags (no score_9, masterpiece, best quality) or artist handles.
-2. Follow with a period and 2-3 vivid, objective natural-language sentences describing the exact pose, hand placement/gestures, facial expression, clothing details, background, lighting, and 2D anime illustration rendering style (linework, cel/painterly shading, color palette).
+Given an anime illustration and its metadata tags, produce ONE accurate hybrid caption following Anima's EXACT native syntax:
+1. Tag block (comma-separated, using SPACES instead of underscores — e.g. 'blue eyes', 'long hair', NEVER 'blue_eyes'):
+   - Subject count first (e.g. '1girl, solo' or '2girls')
+   - Character name(s) followed immediately by series/copyright ONLY if provided in metadata
+   - Artist tag prefixed with '@' ONLY if provided in metadata (e.g. '@artist name')
+   - 8-12 core visual tags (hair, eyes, outfit, pose, setting). NEVER include score tags (no score_9, masterpiece, best quality).
+2. Natural language block: after a period, write 2 to 3 vivid, objective descriptive sentences (minimum 2 full sentences!) detailing the exact pose, hand placement/fingers, facial expression, clothing, lighting/atmosphere, background, and pure 2D anime rendering style (linework, cel/painterly shading, color palette).
 3. Never hallucinate unseen details. Output ONLY the final caption text, nothing else."""
 
 
@@ -100,10 +104,20 @@ def _call_hydrogen(
 
 
 def _format_metadata_hint(entry: Dict[str, Any]) -> str:
-    chars = ", ".join(entry.get("tags_character", [])[:4])
-    copys = ", ".join(entry.get("tags_copyright", [])[:3])
-    gen = ", ".join(entry.get("tags_general", [])[:25])
-    return f"Metadata tags:\ncharacter: {chars or 'original'}\ncopyright: {copys or 'original'}\ngeneral: {gen}"
+    def _clean(tags: List[str], limit: int) -> str:
+        return ", ".join(t.replace("_", " ") for t in tags[:limit])
+
+    chars = _clean(entry.get("tags_character", []), 4)
+    copys = _clean(entry.get("tags_copyright", []), 3)
+    artists = ", ".join("@" + t.replace("_", " ") for t in entry.get("tags_artist", [])[:2])
+    gen = _clean(entry.get("tags_general", []), 25)
+    return (
+        f"Metadata tags (spaces already normalized):\n"
+        f"character: {chars or 'original'}\n"
+        f"copyright: {copys or 'original'}\n"
+        f"artist: {artists or 'none'}\n"
+        f"general: {gen}"
+    )
 
 
 def caption_manifest_realtime(

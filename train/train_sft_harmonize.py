@@ -218,6 +218,55 @@ def build_bucketed_batches(cache_files: List[Path], batch_size: int, seed: int) 
     return batches
 
 
+@torch.no_grad()
+def evaluate_deterministic_val_loss(
+    transformer,
+    llm_adapter,
+    val_files: List[Path],
+    device: torch.device,
+    shift: float = 3.0,
+) -> float:
+    """spacepxl-style deterministic validation loss across fixed timesteps & fixed noise seeds.
+
+    Eliminates noisy diffusion loss curves so LR/overfitting decisions are exact.
+    """
+    transformer.eval()
+    llm_adapter.eval()
+    fixed_sigmas = [0.15, 0.35, 0.55, 0.75, 0.90]
+    losses: List[float] = []
+    gen = torch.Generator(device=device).manual_seed(99991)
+
+    for idx, vf in enumerate(val_files):
+        item = torch.load(vf, map_location="cpu", weights_only=True)
+        x_0 = item["x_0"].unsqueeze(0).to(device=device, dtype=torch.float32)
+        bw, bh = int(item["width"]), int(item["height"])
+        qh = item["qwen_hidden"].to(device=device, dtype=torch.bfloat16)
+        t5 = item["t5_ids"].to(device=device)
+        embeds = run_llm_adapter_single(llm_adapter, qh, t5)
+        padding_mask = torch.zeros(1, 1, bh, bw, device=device, dtype=torch.bfloat16)
+
+        # Deterministic shifted sigma + deterministic noise per val image
+        u = fixed_sigmas[idx % len(fixed_sigmas)]
+        sigma_val = (shift * u) / (1.0 + (shift - 1.0) * u)
+        sigma = torch.tensor([sigma_val], device=device, dtype=torch.float32)
+        eps = torch.randn(x_0.shape, generator=gen, device=device, dtype=torch.float32)
+        x_t = (1.0 - sigma_val) * x_0 + sigma_val * eps
+        v_target = eps - x_0
+
+        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            v_pred = transformer(
+                hidden_states=x_t.to(torch.bfloat16),
+                timestep=sigma.to(torch.bfloat16),
+                encoder_hidden_states=embeds,
+                padding_mask=padding_mask,
+                return_dict=False,
+            )[0].float()
+            losses.append(float(F.mse_loss(v_pred, v_target).item()))
+
+    transformer.train()
+    return sum(losses) / max(len(losses), 1)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stage 1: Anima-2.9B 40-Layer Harmonization SFT + SPARE.")
     parser.add_argument("--manifest", required=True)
@@ -229,8 +278,10 @@ def main() -> None:
     parser.add_argument("--lora-alpha", type=int, default=64)
     parser.add_argument("--no-dora", action="store_true")
     parser.add_argument("--freeze-llm-adapter", action="store_true")
-    parser.add_argument("--lr", type=float, default=8e-5)
-    parser.add_argument("--llm-adapter-lr", type=float, default=2e-5)
+    parser.add_argument("--lr", type=float, default=5e-5, help="5e-5 recommended for large curated Anima datasets")
+    parser.add_argument("--llm-adapter-lr", type=float, default=1e-5)
+    parser.add_argument("--val-size", type=int, default=64, help="Held-out samples for spacepxl deterministic val loss")
+    parser.add_argument("--val-every", type=int, default=100, help="Evaluate deterministic val loss every N optim steps")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=2)
@@ -261,6 +312,12 @@ def main() -> None:
         image_root=Path(args.image_root) if args.image_root else None,
     )
     print(f"Ready with {len(cache_files):,} pre-cached training items.")
+    rng_split = random.Random(args.seed)
+    rng_split.shuffle(cache_files)
+    val_n = min(args.val_size, max(0, len(cache_files) // 10))
+    val_files = cache_files[:val_n]
+    train_files = cache_files[val_n:]
+    print(f"Split: {len(train_files):,} train | {len(val_files):,} deterministic validation samples.")
 
     del pipe.vae
     del pipe.text_encoder
@@ -295,7 +352,7 @@ def main() -> None:
 
     optimizer = torch.optim.AdamW(param_groups, betas=(0.9, 0.99), weight_decay=0.01)
 
-    sample_batches = build_bucketed_batches(cache_files, args.batch_size, seed=args.seed)
+    sample_batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed)
     total_optim_steps = max(1, (len(sample_batches) * args.epochs) // args.grad_accum)
     warmup_steps = max(20, int(0.05 * total_optim_steps))
 
@@ -317,8 +374,14 @@ def main() -> None:
     if not args.freeze_llm_adapter:
         llm_adapter.train()
 
+    if val_files:
+        base_val = evaluate_deterministic_val_loss(transformer, llm_adapter, val_files, device, shift=args.shift)
+        print(f"[DetVal] Step 0 baseline deterministic val loss = {base_val:.5f}", flush=True)
+        if not args.freeze_llm_adapter:
+            llm_adapter.train()
+
     for epoch in range(1, args.epochs + 1):
-        batches = build_bucketed_batches(cache_files, args.batch_size, seed=args.seed + epoch)
+        batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed + epoch)
         print(f"\n=== Stage 1 Harmonization SFT + SPARE | Epoch {epoch}/{args.epochs} | {len(batches)} micro-batches ===")
 
         for batch_paths in batches:
@@ -391,6 +454,14 @@ def main() -> None:
                         flush=True,
                     )
                     acc_fm = acc_spare = 0.0
+
+                if val_files and global_step % args.val_every == 0:
+                    val_loss = evaluate_deterministic_val_loss(
+                        transformer, llm_adapter, val_files, device, shift=args.shift
+                    )
+                    if not args.freeze_llm_adapter:
+                        llm_adapter.train()
+                    print(f"[DetVal] Step {global_step:4d} deterministic val loss = {val_loss:.5f}", flush=True)
 
                 if global_step % args.save_every == 0:
                     ckpt_dir = out_dir / f"step_{global_step:05d}"
