@@ -241,8 +241,10 @@ def stream_filter_danbooru2026_metadata(
     return selected
 
 
-def fetch_webp_range(candidate: Dict[str, Any], timeout: float = 30.0) -> Optional[bytes]:
-    """Fetch exact WebP bytes from nyanko-devs/danbooru2026 tar via single HTTP Range request."""
+def fetch_webp_range(
+    candidate: Dict[str, Any], timeout: float = 30.0, http_client: Any = None
+) -> Optional[bytes]:
+    """Fetch exact WebP bytes from nyanko-devs/danbooru2026 tar via pooled HTTP/2 Range request."""
     tar_id = candidate["tar"]
     offset = candidate["offset"]
     size = candidate["size"]
@@ -250,17 +252,26 @@ def fetch_webp_range(candidate: Dict[str, Any], timeout: float = 30.0) -> Option
     headers = {"Range": f"bytes={offset}-{offset + size - 1}"}
 
     for attempt in range(3):
-        req = urllib.request.Request(url, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                data = resp.read()
-            if len(data) == size and data[:4] == b"RIFF":
-                return data
-            if len(data) > 4096:
-                return data
+            if http_client is not None:
+                resp = http_client.get(url, headers=headers)
+                if resp.status_code in (200, 206):
+                    data = resp.content
+                    if len(data) == size and data[:4] == b"RIFF":
+                        return data
+                    if len(data) > 4096:
+                        return data
+            else:
+                req = urllib.request.Request(url, headers=headers)
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    data = resp.read()
+                if len(data) == size and data[:4] == b"RIFF":
+                    return data
+                if len(data) > 4096:
+                    return data
         except Exception:
             if attempt < 2:
-                time.sleep(1.0 * (attempt + 1))
+                time.sleep(0.6 * (attempt + 1))
     return None
 
 
@@ -338,118 +349,143 @@ def main() -> None:
     todo = [c for c in candidates if c["id"] not in processed_ids]
 
     reward_engine = DecisionRewardEngine(cache_path=work_dir / "curation_decision_cache.sqlite")
+    import httpx
+
+    dl_client = httpx.Client(
+        http2=True,
+        follow_redirects=True,
+        timeout=30.0,
+        limits=httpx.Limits(max_connections=128, max_keepalive_connections=64),
+    )
+
     total_tokens = 0
-    rej_25d = rej_defect = rej_low = dl_fail = 0
+    rej_25d = rej_defect = rej_low = rej_blocked = dl_fail = 0
+    processed_now = 0
     t0 = time.time()
 
-    with progress_path.open("a", encoding="utf-8") as f_prog:
-        for start in range(0, len(todo), args.chunk_size):
-            if len(passed) >= desired_pool:
-                print(f"Reached desired passing pool ({len(passed):,} >= {desired_pool:,}). Stopping early!", flush=True)
-                break
+    def _process_one(c: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], int, str]:
+        raw = fetch_webp_range(c, http_client=dl_client)
+        if raw is None:
+            return None, 0, "dl_err"
+        try:
+            res = reward_engine.score_image(raw, prompt=None, max_side=768)
+        except Exception:
+            entry = {k: v for k, v in c.items() if k not in ("tar", "offset", "size")}
+            entry["passed"] = False
+            entry["reject_reason"] = "api_blocked"
+            entry["image_path"] = ""
+            return entry, 0, "api_blocked"
 
-            chunk = todo[start : start + args.chunk_size]
-            # 1) Parallel HTTP Range download straight into memory (zero temp disk churn!)
-            raw_map: Dict[int, bytes] = {}
-            with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-                futs = {pool.submit(fetch_webp_range, c): c["id"] for c in chunk}
-                for fut in concurrent.futures.as_completed(futs):
-                    cid = futs[fut]
-                    data = fut.result()
-                    if data is not None:
-                        raw_map[cid] = data
+        p_25d = res.defects.get("is_25d_or_3d_plastic", 0.0)
+        p_hand = res.defects.get("has_anatomy_or_hand_defect", 0.0)
+        p_face = res.defects.get("has_face_defect", 0.0)
+        p_art = res.defects.get("has_artifacts_or_text", 0.0)
+
+        ok = True
+        reason = "ok"
+        if p_25d > args.max_25d_prob:
+            ok = False
+            reason = "25d"
+        elif (
+            p_hand > args.max_hand_prob
+            or p_face > args.max_face_prob
+            or p_art > args.max_artifact_prob
+        ):
+            ok = False
+            reason = "defect"
+        elif res.composite_reward < args.min_composite:
+            ok = False
+            reason = "low_score"
+
+        entry = {k: v for k, v in c.items() if k not in ("tar", "offset", "size")}
+        entry["passed"] = ok
+        entry["reject_reason"] = reason
+        entry["decision_composite"] = res.composite_reward
+        entry["decision_scores"] = res.scores
+        entry["decision_defects"] = res.defects
+
+        if ok:
+            dst = kept_dir / f"{c['id']}.webp"
+            try:
+                with Image.open(io.BytesIO(raw)) as im:
+                    if max(im.size) > args.max_save_side:
+                        im = im.convert("RGB")
+                        im.thumbnail((args.max_save_side, args.max_save_side), Image.Resampling.LANCZOS)
+                        im.save(dst, format="WEBP", quality=92, method=4)
                     else:
+                        dst.write_bytes(raw)
+                entry["image_path"] = str(dst)
+            except Exception as e:
+                entry["passed"] = False
+                entry["reject_reason"] = f"decode_err:{e}"
+                entry["image_path"] = ""
+                reason = "defect"
+        else:
+            entry["image_path"] = ""
+
+        return entry, res.input_tokens, reason
+
+    # Zero-barrier rolling-window streaming pipeline (download -> Decision-2 -> WebP save overlapped!)
+    max_in_flight = args.workers * 3
+    todo_iter = iter(todo)
+    in_flight: Set[concurrent.futures.Future] = set()
+
+    with progress_path.open("a", encoding="utf-8") as f_prog:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+            for _ in range(max_in_flight):
+                nxt = next(todo_iter, None)
+                if nxt is None:
+                    break
+                in_flight.add(pool.submit(_process_one, nxt))
+
+            while in_flight:
+                done, in_flight = concurrent.futures.wait(
+                    in_flight, return_when=concurrent.futures.FIRST_COMPLETED
+                )
+                for fut in done:
+                    entry, toks, reason = fut.result()
+                    processed_now += 1
+                    total_tokens += toks
+                    if reason == "dl_err":
                         dl_fail += 1
+                    elif reason == "api_blocked":
+                        rej_blocked += 1
+                    elif reason == "25d":
+                        rej_25d += 1
+                    elif reason == "defect":
+                        rej_defect += 1
+                    elif reason == "low_score":
+                        rej_low += 1
 
-            valid_chunk = [c for c in chunk if c["id"] in raw_map]
-            if not valid_chunk:
-                continue
+                    if entry is not None:
+                        if entry.get("passed"):
+                            passed.append(entry)
+                        f_prog.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-            # 2) Parallel Gemini Decision-2 scoring directly from in-memory WebP bytes!
-            results = reward_engine.score_batch(
-                [(raw_map[c["id"]], None) for c in valid_chunk],
-                max_workers=args.workers,
-                max_side=896,
-                ignore_errors=True,
-            )
+                    if len(passed) < desired_pool:
+                        nxt = next(todo_iter, None)
+                        if nxt is not None:
+                            in_flight.add(pool.submit(_process_one, nxt))
 
-            chunk_passed = 0
-            chunk_blocked = 0
-            for c, res in zip(valid_chunk, results):
-                if res is None:
-                    chunk_blocked += 1
-                    entry = {k: v for k, v in c.items() if k not in ("tar", "offset", "size")}
-                    entry["passed"] = False
-                    entry["reject_reason"] = "api_blocked"
-                    entry["image_path"] = ""
-                    f_prog.write(json.dumps(entry, ensure_ascii=False) + "\n")
-                    continue
-                total_tokens += res.input_tokens
-                p_25d = res.defects.get("is_25d_or_3d_plastic", 0.0)
-                p_hand = res.defects.get("has_anatomy_or_hand_defect", 0.0)
-                p_face = res.defects.get("has_face_defect", 0.0)
-                p_art = res.defects.get("has_artifacts_or_text", 0.0)
+                if processed_now % 250 < len(done) or len(passed) >= desired_pool:
+                    f_prog.flush()
+                    elapsed_s = max(0.1, time.time() - t0)
+                    rate = processed_now / elapsed_s
+                    est_usd = total_tokens * 0.10 / 1_000_000
+                    print(
+                        f"[Stream {processed_now:5d}/{len(todo)}] passed={len(passed):,}/{desired_pool:,} "
+                        f"({rate:.1f} img/s) | rej 2.5D={rej_25d}, defect={rej_defect}, low={rej_low}, "
+                        f"blocked={rej_blocked}, dl_err={dl_fail} | ~${est_usd:.2f} | {elapsed_s/60:.1f}m",
+                        flush=True,
+                    )
 
-                ok = True
-                reason = "ok"
-                if p_25d > args.max_25d_prob:
-                    ok = False
-                    reason = "25d"
-                    rej_25d += 1
-                elif (
-                    p_hand > args.max_hand_prob
-                    or p_face > args.max_face_prob
-                    or p_art > args.max_artifact_prob
-                ):
-                    ok = False
-                    reason = "defect"
-                    rej_defect += 1
-                elif res.composite_reward < args.min_composite:
-                    ok = False
-                    reason = "low_score"
-                    rej_low += 1
+                if len(passed) >= desired_pool:
+                    for pending in in_flight:
+                        pending.cancel()
+                    print(f"Reached desired passing pool ({len(passed):,} >= {desired_pool:,})!", flush=True)
+                    break
 
-                entry = {
-                    k: v for k, v in c.items() if k not in ("tar", "offset", "size")
-                }
-                entry["passed"] = ok
-                entry["reject_reason"] = reason
-                entry["decision_composite"] = res.composite_reward
-                entry["decision_scores"] = res.scores
-                entry["decision_defects"] = res.defects
-
-                if ok:
-                    dst = kept_dir / f"{c['id']}.webp"
-                    try:
-                        with Image.open(io.BytesIO(raw_map[c["id"]])) as im:
-                            im = im.convert("RGB")
-                            if max(im.size) > args.max_save_side:
-                                im.thumbnail((args.max_save_side, args.max_save_side), Image.Resampling.LANCZOS)
-                                im.save(dst, format="WEBP", quality=92, method=4)
-                            else:
-                                dst.write_bytes(raw_map[c["id"]])
-                        entry["image_path"] = str(dst)
-                        passed.append(entry)
-                        chunk_passed += 1
-                    except Exception as e:
-                        entry["passed"] = False
-                        entry["reject_reason"] = f"decode_err:{e}"
-                        entry["image_path"] = ""
-                else:
-                    entry["image_path"] = ""
-
-                f_prog.write(json.dumps(entry, ensure_ascii=False) + "\n")
-
-            f_prog.flush()
-            elapsed = (time.time() - t0) / 60.0
-            est_usd = total_tokens * 0.10 / 1_000_000
-            print(
-                f"[Chunk {start+len(chunk):5d}/{len(todo)}] +{chunk_passed} passed (total={len(passed):,}/{desired_pool:,}) | "
-                f"rej 2.5D={rej_25d}, defect={rej_defect}, low={rej_low}, blocked={chunk_blocked}, dl_err={dl_fail} | "
-                f"~${est_usd:.2f} | {elapsed:.1f}m",
-                flush=True,
-            )
-
+    dl_client.close()
     reward_engine.close()
 
     passed.sort(key=lambda x: x["decision_composite"], reverse=True)

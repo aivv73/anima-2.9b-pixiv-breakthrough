@@ -47,6 +47,26 @@ class MultimodalDiversityEngine:
         self.output_dimensionality = output_dimensionality
         self.timeout = timeout
         self.max_retries = max_retries
+        self._http_client = None
+        try:
+            import httpx  # type: ignore
+
+            self._http_client = httpx.Client(
+                http2=True,
+                timeout=timeout,
+                limits=httpx.Limits(max_connections=128, max_keepalive_connections=64),
+                headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
+            )
+        except Exception:
+            self._http_client = None
+
+    def close(self) -> None:
+        if self._http_client is not None:
+            try:
+                self._http_client.close()
+            except Exception:
+                pass
+            self._http_client = None
 
     def embed_image(self, image: str | Path | bytes, max_side: int = 512) -> List[float]:
         img_bytes, mime = _load_image_bytes(image, max_side=max_side)
@@ -69,30 +89,49 @@ class MultimodalDiversityEngine:
         last_err: Optional[Exception] = None
 
         for attempt in range(self.max_retries):
-            req = urllib.request.Request(
-                url,
-                data=body,
-                headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                vec = data["embedding"]["values"]
-                return _l2_normalize(vec)
-            except urllib.error.HTTPError as e:
-                err_txt = e.read().decode("utf-8", errors="replace")[:300]
-                last_err = RuntimeError(f"Embedding API HTTP {e.code}: {err_txt}")
-                if e.code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
-                    time.sleep(1.5 * (2**attempt))
-                    continue
-                raise last_err from e
-            except Exception as e:
-                last_err = e
-                if attempt + 1 < self.max_retries:
-                    time.sleep(1.5 * (2**attempt))
-                    continue
-                raise
+            if self._http_client is not None:
+                try:
+                    resp = self._http_client.post(url, content=body)
+                    if resp.status_code == 200:
+                        return _l2_normalize(resp.json()["embedding"]["values"])
+                    last_err = RuntimeError(f"Embedding API HTTP {resp.status_code}: {resp.text[:300]}")
+                    if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
+                        time.sleep(1.0 * (2**attempt))
+                        continue
+                    raise last_err
+                except RuntimeError:
+                    raise
+                except Exception as e:
+                    last_err = e
+                    if attempt + 1 < self.max_retries:
+                        time.sleep(1.0 * (2**attempt))
+                        continue
+                    raise
+            else:
+                req = urllib.request.Request(
+                    url,
+                    data=body,
+                    headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    vec = data["embedding"]["values"]
+                    return _l2_normalize(vec)
+                except urllib.error.HTTPError as e:
+                    err_txt = e.read().decode("utf-8", errors="replace")[:300]
+                    last_err = RuntimeError(f"Embedding API HTTP {e.code}: {err_txt}")
+                    if e.code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
+                        time.sleep(1.5 * (2**attempt))
+                        continue
+                    raise last_err from e
+                except Exception as e:
+                    last_err = e
+                    if attempt + 1 < self.max_retries:
+                        time.sleep(1.5 * (2**attempt))
+                        continue
+                    raise
         raise last_err or RuntimeError("Embedding API failed")
 
     def embed_batch(

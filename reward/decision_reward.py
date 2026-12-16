@@ -289,17 +289,40 @@ class DecisionRewardEngine:
 
         self._lock = threading.Lock()
         self._conn: Optional[sqlite3.Connection] = None
+        self._pending_commits = 0
+        self._http_client = None
+        try:
+            import httpx  # type: ignore
+
+            self._http_client = httpx.Client(
+                http2=True,
+                timeout=timeout,
+                limits=httpx.Limits(max_connections=128, max_keepalive_connections=64),
+                headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
+            )
+        except Exception:
+            self._http_client = None
+
         if cache_path:
             Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
             self._conn = sqlite3.connect(str(cache_path), check_same_thread=False)
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA synchronous=NORMAL;")
             self._conn.execute(
                 "CREATE TABLE IF NOT EXISTS decision_cache (cache_key TEXT PRIMARY KEY, response_json TEXT NOT NULL)"
             )
             self._conn.commit()
 
     def close(self) -> None:
+        if self._http_client is not None:
+            try:
+                self._http_client.close()
+            except Exception:
+                pass
+            self._http_client = None
         if self._conn is not None:
             with self._lock:
+                self._conn.commit()
                 self._conn.close()
                 self._conn = None
 
@@ -320,7 +343,10 @@ class DecisionRewardEngine:
                 "INSERT OR REPLACE INTO decision_cache (cache_key, response_json) VALUES (?, ?)",
                 (key, json.dumps(data)),
             )
-            self._conn.commit()
+            self._pending_commits += 1
+            if self._pending_commits >= 50:
+                self._conn.commit()
+                self._pending_commits = 0
 
     def _post_decision(self, payload: Dict[str, Any], cache_key: Optional[str] = None) -> Dict[str, Any]:
         if cache_key:
@@ -331,34 +357,56 @@ class DecisionRewardEngine:
         body = json.dumps(payload).encode("utf-8")
         last_err: Optional[Exception] = None
         for attempt in range(self.max_retries):
-            req = urllib.request.Request(
-                DECISIONS_ENDPOINT,
-                data=body,
-                headers={
-                    "x-goog-api-key": self.api_key,
-                    "Content-Type": "application/json",
-                },
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as resp:
-                    parsed = json.loads(resp.read().decode("utf-8"))
-                if cache_key:
-                    self._cache_set(cache_key, parsed)
-                return parsed
-            except urllib.error.HTTPError as e:
-                err_body = e.read().decode("utf-8", errors="replace")[:400]
-                last_err = RuntimeError(f"Decision API HTTP {e.code}: {err_body}")
-                if e.code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
-                    time.sleep(1.5 * (2**attempt))
-                    continue
-                raise last_err from e
-            except Exception as e:
-                last_err = e
-                if attempt + 1 < self.max_retries:
-                    time.sleep(1.5 * (2**attempt))
-                    continue
-                raise
+            if self._http_client is not None:
+                try:
+                    resp = self._http_client.post(DECISIONS_ENDPOINT, content=body)
+                    if resp.status_code == 200:
+                        parsed = resp.json()
+                        if cache_key:
+                            self._cache_set(cache_key, parsed)
+                        return parsed
+                    last_err = RuntimeError(f"Decision API HTTP {resp.status_code}: {resp.text[:400]}")
+                    if resp.status_code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
+                        time.sleep(1.0 * (2**attempt))
+                        continue
+                    raise last_err
+                except RuntimeError:
+                    raise
+                except Exception as e:
+                    last_err = e
+                    if attempt + 1 < self.max_retries:
+                        time.sleep(1.0 * (2**attempt))
+                        continue
+                    raise
+            else:
+                req = urllib.request.Request(
+                    DECISIONS_ENDPOINT,
+                    data=body,
+                    headers={
+                        "x-goog-api-key": self.api_key,
+                        "Content-Type": "application/json",
+                    },
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=self.timeout) as resp:
+                        parsed = json.loads(resp.read().decode("utf-8"))
+                    if cache_key:
+                        self._cache_set(cache_key, parsed)
+                    return parsed
+                except urllib.error.HTTPError as e:
+                    err_body = e.read().decode("utf-8", errors="replace")[:400]
+                    last_err = RuntimeError(f"Decision API HTTP {e.code}: {err_body}")
+                    if e.code in (429, 500, 502, 503, 504) and attempt + 1 < self.max_retries:
+                        time.sleep(1.5 * (2**attempt))
+                        continue
+                    raise last_err from e
+                except Exception as e:
+                    last_err = e
+                    if attempt + 1 < self.max_retries:
+                        time.sleep(1.5 * (2**attempt))
+                        continue
+                    raise
         raise last_err or RuntimeError("Decision API call failed")
 
     def score_image(
