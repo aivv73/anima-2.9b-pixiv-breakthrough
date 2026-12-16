@@ -228,11 +228,14 @@ def main() -> None:
             p25ds = [scores[k].defects.get("is_25d_or_3d_plastic", 0.0) for k in kept_indices]
 
             if div_engine is not None:
-                vecs = div_engine.embed_batch(
-                    [rollout_paths[k] for k in kept_indices], max_workers=args.workers
-                )
-                div_scores = div_engine.group_diversity_scores(vecs)
-                raw_rewards = [r + args.diversity_weight * d for r, d in zip(raw_rewards, div_scores)]
+                try:
+                    vecs = div_engine.embed_batch(
+                        [rollout_paths[k] for k in kept_indices], max_workers=args.workers
+                    )
+                    div_scores = div_engine.group_diversity_scores(vecs)
+                    raw_rewards = [r + args.diversity_weight * d for r, d in zip(raw_rewards, div_scores)]
+                except Exception as e:
+                    print(f"  [Diversity] Embedding-2 fallback (skipping diversity bonus for {pid}: {e})", flush=True)
 
             mean_r = sum(raw_rewards) / len(raw_rewards)
             std_r = math.sqrt(sum((x - mean_r) ** 2 for x in raw_rewards) / len(raw_rewards))

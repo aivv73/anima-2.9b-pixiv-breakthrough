@@ -292,6 +292,8 @@ def main() -> None:
     parser.add_argument("--spare-temp", type=float, default=0.10, help="Softmax temperature for SPARE")
     parser.add_argument("--spare-stop-frac", type=float, default=0.75, help="HASTE-style early-stop fraction for SPARE")
     parser.add_argument("--save-every", type=int, default=250)
+    parser.add_argument("--resume-from", default=None, help="Optional checkpoint dir (e.g. step_00200) to resume LoRA/DoRA + llm_adapter")
+    parser.add_argument("--skip-micro-batches", type=int, default=0, help="Skip first N micro-batches of epoch 1 when resuming mid-epoch")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
@@ -332,12 +334,24 @@ def main() -> None:
         transformer.enable_gradient_checkpointing(gradient_checkpointing_kwargs={"use_reentrant": False})
     except TypeError:
         transformer.enable_gradient_checkpointing()
-    transformer = attach_40layer_dora(
-        transformer,
-        rank=args.lora_rank,
-        alpha=args.lora_alpha,
-        use_dora=not args.no_dora,
-    )
+    if args.resume_from:
+        from peft import PeftModel
+
+        resume_dir = Path(args.resume_from)
+        adapter_dir = resume_dir / "transformer_lora" if (resume_dir / "transformer_lora").exists() else resume_dir
+        transformer = PeftModel.from_pretrained(transformer, str(adapter_dir), is_trainable=True)
+        transformer.print_trainable_parameters()
+        n_trainable = sum(p.numel() for p in transformer.parameters() if p.requires_grad)
+        if n_trainable == 0:
+            raise RuntimeError(f"Resumed PEFT adapter from {adapter_dir} has 0 trainable parameters!")
+        print(f"Resumed trainable transformer adapter from {adapter_dir}", flush=True)
+    else:
+        transformer = attach_40layer_dora(
+            transformer,
+            rank=args.lora_rank,
+            alpha=args.lora_alpha,
+            use_dora=not args.no_dora,
+        )
 
     spare_captured: List[torch.Tensor] = []
     spare_handle = None
@@ -346,6 +360,11 @@ def main() -> None:
         print(f"SPARE enabled on block {args.spare_layer}/40 (weight={args.spare_weight}, stop_frac={args.spare_stop_frac})")
 
     llm_adapter.to(device=device, dtype=torch.bfloat16)
+    if args.resume_from:
+        llm_ckpt = Path(args.resume_from) / "llm_adapter.pt"
+        if llm_ckpt.exists():
+            llm_adapter.load_state_dict(torch.load(llm_ckpt, map_location="cpu", weights_only=True), strict=True)
+            print(f"Resumed llm_adapter from {llm_ckpt}", flush=True)
     param_groups = [{"params": [p for p in transformer.parameters() if p.requires_grad], "lr": args.lr}]
     if not args.freeze_llm_adapter:
         llm_adapter.requires_grad_(True)
@@ -356,8 +375,9 @@ def main() -> None:
     optimizer = torch.optim.AdamW(param_groups, betas=(0.9, 0.99), weight_decay=0.01)
 
     sample_batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed)
-    total_optim_steps = max(1, (len(sample_batches) * args.epochs) // args.grad_accum)
-    warmup_steps = max(20, int(0.05 * total_optim_steps))
+    total_micro = max(1, len(sample_batches) * args.epochs - args.skip_micro_batches)
+    total_optim_steps = max(1, total_micro // args.grad_accum)
+    warmup_steps = min(max(10, int(0.05 * total_optim_steps)), max(1, total_optim_steps // 4))
 
     def lr_lambda(step: int) -> float:
         if step < warmup_steps:
@@ -366,6 +386,15 @@ def main() -> None:
         return 0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * min(1.0, progress)))
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+    step_offset = 0
+    if args.resume_from:
+        meta_file = Path(args.resume_from) / "train_meta.json"
+        if meta_file.exists():
+            try:
+                step_offset = int(json.loads(meta_file.read_text(encoding="utf-8")).get("step", 0))
+            except Exception:
+                step_offset = 0
 
     global_step = 0
     micro_step = 0
@@ -385,6 +414,10 @@ def main() -> None:
 
     for epoch in range(1, args.epochs + 1):
         batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed + epoch)
+        if epoch == 1 and args.skip_micro_batches > 0:
+            skipped = min(args.skip_micro_batches, len(batches))
+            batches = batches[skipped:]
+            print(f"Skipped first {skipped} micro-batches of Epoch 1 (resuming unseen remainder).", flush=True)
         print(f"\n=== Stage 1 Harmonization SFT + SPARE | Epoch {epoch}/{args.epochs} | {len(batches)} micro-batches ===")
 
         for batch_paths in batches:
@@ -467,24 +500,31 @@ def main() -> None:
                     print(f"[DetVal] Step {global_step:4d} deterministic val loss = {val_loss:.5f}", flush=True)
 
                 if global_step % args.save_every == 0:
-                    ckpt_dir = out_dir / f"step_{global_step:05d}"
+                    abs_step = step_offset + global_step
+                    ckpt_dir = out_dir / f"step_{abs_step:05d}"
                     save_anima_checkpoint(
                         ckpt_dir,
                         transformer,
                         llm_adapter=None if args.freeze_llm_adapter else llm_adapter,
-                        meta={"stage": "stage1_sft_spare", "step": global_step, "epoch": epoch},
+                        meta={"stage": "stage1_sft_spare", "step": abs_step, "epoch": epoch},
                     )
                     print(f"Saved checkpoint: {ckpt_dir}", flush=True)
 
     if spare_handle is not None:
         spare_handle.remove()
 
+    if val_files and (global_step == 0 or global_step % args.val_every != 0):
+        val_loss = evaluate_deterministic_val_loss(
+            transformer, llm_adapter, val_files, device, shift=args.shift
+        )
+        print(f"[DetVal] Final Step {global_step:4d} deterministic val loss = {val_loss:.5f}", flush=True)
+
     final_dir = out_dir / "final"
     save_anima_checkpoint(
         final_dir,
         transformer,
         llm_adapter=None if args.freeze_llm_adapter else llm_adapter,
-        meta={"stage": "stage1_sft_spare", "step": global_step, "epochs": args.epochs},
+        meta={"stage": "stage1_sft_spare", "step": step_offset + global_step, "epochs": args.epochs},
     )
     print(f"Stage 1 Harmonization SFT + SPARE complete! Final checkpoint: {final_dir}", flush=True)
 
