@@ -164,15 +164,33 @@ class MultimodalDiversityEngine:
     ) -> List[str]:
         """Keep highest-scoring images while dropping semantic near-duplicates (> threshold)."""
         order = sorted(range(len(ids)), key=lambda i: scores[i], reverse=True)
-        kept_indices: List[int] = []
-        for idx in order:
-            vec = embeddings[idx]
-            if any(cosine_sim(vec, embeddings[k]) >= cosine_threshold for k in kept_indices):
-                continue
-            kept_indices.append(idx)
-            if target_count is not None and len(kept_indices) >= target_count:
-                break
-        return [ids[i] for i in kept_indices]
+        try:
+            import numpy as np  # type: ignore
+
+            mat = np.asarray(embeddings, dtype=np.float32)
+            kept_vecs = np.empty((target_count or len(order), mat.shape[1]), dtype=np.float32)
+            kept_indices: List[int] = []
+            n_kept = 0
+            for idx in order:
+                v = mat[idx]
+                if n_kept > 0 and float(np.max(kept_vecs[:n_kept] @ v)) >= cosine_threshold:
+                    continue
+                kept_vecs[n_kept] = v
+                kept_indices.append(idx)
+                n_kept += 1
+                if target_count is not None and n_kept >= target_count:
+                    break
+            return [ids[i] for i in kept_indices]
+        except Exception:
+            kept_indices = []
+            for idx in order:
+                vec = embeddings[idx]
+                if any(cosine_sim(vec, embeddings[k]) >= cosine_threshold for k in kept_indices):
+                    continue
+                kept_indices.append(idx)
+                if target_count is not None and len(kept_indices) >= target_count:
+                    break
+            return [ids[i] for i in kept_indices]
 
     def group_diversity_scores(self, embeddings: Sequence[Sequence[float]]) -> List[float]:
         """Return per-item diversity score in [0, 1] (1 - mean cosine sim to siblings).
