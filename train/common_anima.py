@@ -236,5 +236,5 @@ def export_merged_diffusers_and_safetensors(
     )
 
     state_dict = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
-    save_file(state_dict, str(export_dir / "anima-2.9b-pixiv-breakthrough-transformer.safetensors"))
-    print(f"Exported merged Diffusers pipeline & safetensors to {export_dir}")
+    save_file(state_dict, str(export_dir / "Anima-Gem-2.9B-v1.safetensors"))
+    print(f"Exported merged Diffusers pipeline & Anima-Gem-2.9B-v1.safetensors to {export_dir}")

@@ -25,21 +25,28 @@ tags:
   - pixiv
   - 2d
   - anima
+  - anima-gem
   - flow-matching
-  - flow-dpo
+  - diffusion-nft
+  - spare
+  - colors
   - diffusers
   - comfyui
 pipeline_tag: text-to-image
 ---
 
-# {repo_id}
+# Anima-Gem-2.9B (`{repo_id}`)
 
-Pure 2D Pixiv anime post-training breakthrough built on **`Gazingstars123/Anima-2.9B`** (40-layer CosmosTransformer3D + Qwen3-0.6B + AnimaLLMAdapter + Wan VAE).
+Pure 2D Pixiv anime post-training breakthrough built on **`Gazingstars123/Anima-2.9B`** (40-layer CosmosTransformer3D + Qwen3-0.6B + AnimaLLMAdapter + Wan VAE), curated and RL-aligned end-to-end with the Gemini model stack.
 
-## Training Pipeline (Track 2)
-1. **Golden Pixiv 2D Dataset Curation**: Offline-filtered `deepghs/danbooru2024-webp-4Mpixel`, gated by **`gemini-decision-2`** (strict anti-2.5D/CGI penalty) + **`gemini-embedding-2`** multimodal deduplication, and hybrid-captioned with **`gemini-4-hydrogen`**.
-2. **Stage 1 — Joint 40-Layer Harmonization SFT**: High-rank DoRA across all 40 transformer blocks + low-LR `AnimaLLMAdapter` harmonization to synchronize Preview v1's 28 frozen base blocks with its 12 newly inserted blocks.
-3. **Stage 2 — Margin-Weighted Iterative Flow-DPO**: On-policy preference optimization driven by `gemini-decision-2` continuous expected-value multi-axis rubrics + position-debiased pairwise confirmation + `gemini-embedding-2` anti-mode-collapse diversity.
+## Training Pipeline
+1. **Golden 2025–2026 Pure-2D Pixiv Dataset (`6,682` images)**:
+   - `6,439` verified 2025–2026 pure-2D Pixiv artworks (`1,556` from 2026, `3,552` unique `@artist` tags preserved) curated from `nyanko-devs/danbooru2026`, strictly gated against 2.5D/CGI plastic via **`gemini-decision-2`**, deduplicated via **`gemini-embedding-2`**, and hybrid-captioned in native Anima syntax via **`gemini-3.5-flash-lite`**.
+   - `243` surgical S-tier hard-pose / complex-hands / 2-character pure-2D illustrations synthesized with **`gemini-nano-banana-3`** conditioned on top-300 real Pixiv style references and gated by `gemini-decision-2`.
+2. **Stage 1 — Joint 40-Layer Harmonization SFT + SPARE (HASTE Early-Stop)**:
+   - High-rank DoRA across all 40 transformer blocks + low-LR `AnimaLLMAdapter` harmonization synchronizing Preview v1's 28 frozen base blocks with its 12 newly inserted blocks, guided by parameter-free **`SPARE`** affinity alignment on block 16/40 followed by pure Flow-Matching polish.
+3. **Stage 2 — C2F-DiffusionNFT + COLORS Orthogonal RL**:
+   - Online negative-aware Flow-Matching RL (**`DiffusionNFT`**, ICLR 2026 Oral) with **`C2F`** Coarse-to-Fine exploration (**`gemini-4-hydrogen`**), continuous multi-axis rewards from **`gemini-decision-2`**, **`gemini-embedding-2`** diversity protection, and **`COLORS`** orthogonal QR subspace projection (`arXiv:2612.17876`) over a balanced mix of OC scenes, verified `@artist` styles (`anima.mooshieblob.com`), and canonical characters (`animadex.net`).
 {metrics_block}
 """
 

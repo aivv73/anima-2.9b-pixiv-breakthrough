@@ -362,8 +362,8 @@ def main() -> None:
         )
 
     # Stage 3: Merge, Final Blind Eval vs Baseline & Upload Final Model to HF Hub
-    export_dir = drive_root / "export" / "anima_2.9b_pixiv_v1"
-    if not (export_dir / "anima-2.9b-pixiv-breakthrough-transformer.safetensors").exists():
+    export_dir = drive_root / "export" / "anima_gem_2.9b_v1"
+    if not (export_dir / "Anima-Gem-2.9B-v1.safetensors").exists():
         run(
             [
                 py,
@@ -384,7 +384,7 @@ def main() -> None:
                 py,
                 "eval/run_eval.py",
                 "--run-name",
-                "anima_2.9b_pixiv_v1_final",
+                "Anima-Gem-2.9B-v1",
                 "--model-id",
                 str(export_dir / "diffusers_merged"),
                 "--baseline-dir",
@@ -414,7 +414,7 @@ def main() -> None:
                 str(final_eval_dir / "metrics.json"),
                 "--private",
                 "--commit-message",
-                "Upload final Anima-2.9B Pixiv 2D Breakthrough v1 (Stage 1 SPARE SFT + Stage 2 C2F-DiffusionNFT+COLORS)",
+                "Upload final Anima-Gem-2.9B v1 (Stage 1 SPARE SFT + Stage 2 C2F-DiffusionNFT + COLORS)",
             ],
             "Stage 3C: Upload Final Model -> zamay/anima-2.9b-pixiv-v1",
         )
