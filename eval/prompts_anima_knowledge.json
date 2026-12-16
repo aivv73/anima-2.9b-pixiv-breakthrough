@@ -1,0 +1,254 @@
+[
+  {
+    "id": "ka01",
+    "category": "artist_style_fidelity",
+    "facet": "dark",
+    "artist": "@tachimi basue",
+    "prompt": "1girl, solo, @tachimi basue, black hair, glowing amber eyes, gothic coat, standing in moonlit cathedral ruins, dramatic shadows, atmospheric fog, looking at viewer",
+    "width": 896,
+    "height": 1152,
+    "seed": 20101
+  },
+  {
+    "id": "ka02",
+    "category": "artist_style_fidelity",
+    "facet": "high-contrast",
+    "artist": "@hajime shindo",
+    "prompt": "1girl, solo, @hajime shindo, short dark blue hair, sharp red eyes, school uniform jacket billowing in wind, rooftop at sunset, dramatic bold shadows, low-angle shot",
+    "width": 1152,
+    "height": 896,
+    "seed": 20102
+  },
+  {
+    "id": "ka03",
+    "category": "artist_style_fidelity",
+    "facet": "vibrant",
+    "artist": "@akino sora",
+    "prompt": "1girl, solo, @akino sora, twin braids, bright teal eyes, summer festival yukata, holding a glowing paper lantern, fireworks in twilight sky, lively expression",
+    "width": 896,
+    "height": 1152,
+    "seed": 20103
+  },
+  {
+    "id": "ka04",
+    "category": "artist_style_fidelity",
+    "facet": "cel",
+    "artist": "@shingyou alexander 13",
+    "prompt": "1girl, solo, @shingyou alexander 13, ponytail, emerald eyes, white sailor uniform, leaning on seaside guardrail, crisp summer clouds and deep blue ocean, wind blowing hair",
+    "width": 1152,
+    "height": 896,
+    "seed": 20104
+  },
+  {
+    "id": "ka05",
+    "category": "artist_style_fidelity",
+    "facet": "painterly",
+    "artist": "@blue senpai",
+    "prompt": "1girl, solo, @blue senpai, long wavy chestnut hair, hazel eyes, vintage wool cloak, holding a bouquet of wildflowers in an autumn forest clearing, dappled sunlight",
+    "width": 896,
+    "height": 1152,
+    "seed": 20105
+  },
+  {
+    "id": "ka06",
+    "category": "artist_style_fidelity",
+    "facet": "muted",
+    "artist": "@ayamy",
+    "prompt": "1girl, solo, @ayamy, silver bob hair, pale grey eyes, oversized knit sweater, sitting by a rain-streaked train window, quiet overcast afternoon light, holding warm mug",
+    "width": 1024,
+    "height": 1024,
+    "seed": 20106
+  },
+  {
+    "id": "ka07",
+    "category": "artist_style_fidelity",
+    "facet": "warm",
+    "artist": "@henria",
+    "prompt": "1girl, solo, @henria, long golden hair, warm brown eyes, linen sundress, standing in a sunlit sunflower field during golden hour, soft rim light, gentle smile",
+    "width": 896,
+    "height": 1152,
+    "seed": 20107
+  },
+  {
+    "id": "ka08",
+    "category": "artist_style_fidelity",
+    "facet": "cool",
+    "artist": "@miko royal milk",
+    "prompt": "1girl, solo, @miko royal milk, white hair, ice blue eyes, winter scarf and dark coat, standing on snowy bridge at blue hour, falling snowflakes, glowing streetlights",
+    "width": 896,
+    "height": 1152,
+    "seed": 20108
+  },
+  {
+    "id": "ka09",
+    "category": "artist_style_fidelity",
+    "facet": "pastel",
+    "artist": "@kanabun",
+    "prompt": "1girl, solo, @kanabun, peach pink hair, violet eyes, frilly blouse with ribbon, sitting in a flower-filled conservatory with teacup and macarons, soft morning light",
+    "width": 1024,
+    "height": 1024,
+    "seed": 20109
+  },
+  {
+    "id": "ka10",
+    "category": "artist_style_fidelity",
+    "facet": "soft",
+    "artist": "@duke inu daimyou",
+    "prompt": "1girl, solo, @duke inu daimyou, long dark brown hair, gentle eyes, white cardigan, reading by a sheer curtained window, breeze lifting curtains, delicate light",
+    "width": 896,
+    "height": 1152,
+    "seed": 20110
+  },
+  {
+    "id": "ka11",
+    "category": "artist_style_fidelity",
+    "facet": "curated_drama",
+    "artist": "@ebifurya",
+    "prompt": "1girl, solo, @ebifurya, crimson hair, golden eyes, fantasy knight cape over dark tunic, standing on windy cliffside holding sword hilt with both hands, dramatic storm clouds breaking into sunlight",
+    "width": 1152,
+    "height": 896,
+    "seed": 20111
+  },
+  {
+    "id": "ka12",
+    "category": "artist_style_fidelity",
+    "facet": "curated_slice",
+    "artist": "@itomugi-kun",
+    "prompt": "1girl, solo, @itomugi-kun, black bob hair, glasses, cafe apron, pouring coffee carefully with both hands, warm wooden interior, rich detailed background",
+    "width": 1024,
+    "height": 1024,
+    "seed": 20112
+  },
+  {
+    "id": "kc01",
+    "category": "character_recognition_top",
+    "character": "Shigure (Kancolle)",
+    "series": "Kantai Collection",
+    "trigger": "shigure (kancolle), kantai collection",
+    "prompt": "1girl, solo, shigure (kancolle), kantai collection, blue eyes, long hair, brown hair, single braid, upper body portrait, dramatic golden hour rim lighting, wind blowing hair across shoulder, expressive eyes looking at viewer, scenic sky background, crisp 2D anime illustration",
+    "width": 896,
+    "height": 1152,
+    "seed": 20201
+  },
+  {
+    "id": "kc02",
+    "category": "character_recognition_top",
+    "character": "Flandre Scarlet",
+    "series": "Touhou",
+    "trigger": "flandre scarlet, touhou",
+    "prompt": "1girl, solo, flandre scarlet, touhou, red eyes, blonde hair, short hair, side ponytail, dynamic action pose mid-leap across city rooftops at twilight, dramatic low-angle perspective, flowing fabric and hair, bold lighting contrast, clean 2D key visual anime art",
+    "width": 1152,
+    "height": 896,
+    "seed": 20202
+  },
+  {
+    "id": "kc03",
+    "category": "character_recognition_top",
+    "character": "Megumin",
+    "series": "Kono Subarashii Sekai Ni Shukufuku Wo!",
+    "trigger": "megumin, kono subarashii sekai ni shukufuku wo!",
+    "prompt": "1girl, solo, megumin, kono subarashii sekai ni shukufuku wo!, red eyes, short hair, brown hair, witch hat, sitting at a sunlit wooden cafe table, holding a ceramic teacup delicately with both hands, accurate five fingers, soft dappled window light, serene expression, detailed 2D illustration",
+    "width": 896,
+    "height": 1152,
+    "seed": 20203
+  },
+  {
+    "id": "kc04",
+    "category": "character_recognition_top",
+    "character": "Jeanne D'arc (Fate)",
+    "series": "Fate (Series)",
+    "trigger": "jeanne d'arc (fate), fate (series)",
+    "prompt": "1girl, solo, jeanne d'arc (fate), fate (series), blue eyes, blonde hair, very long hair, single braid, standing on a rainy neon-lit street at night holding a transparent umbrella with one hand, wet reflections on pavement, atmospheric cyan and amber glow, pure 2D anime illustration",
+    "width": 896,
+    "height": 1152,
+    "seed": 20204
+  },
+  {
+    "id": "kc05",
+    "category": "character_recognition_top",
+    "character": "Megurine Luka",
+    "series": "Vocaloid",
+    "trigger": "megurine luka, vocaloid",
+    "prompt": "1girl, solo, megurine luka, vocaloid, blue eyes, pink hair, long hair, close-up expressive portrait, fingers gently touching chin in thoughtful pose, accurate hand anatomy, soft bokeh cherry blossoms in background, high-craft 2D anime art",
+    "width": 1024,
+    "height": 1024,
+    "seed": 20205
+  },
+  {
+    "id": "kc06",
+    "category": "character_recognition_top",
+    "character": "Lumine (Genshin Impact)",
+    "series": "Genshin Impact",
+    "trigger": "lumine (genshin impact), genshin impact",
+    "prompt": "1girl, solo, lumine (genshin impact), genshin impact, yellow eyes, blonde hair, standing beside an old stone archway at sunset, dramatic backlight and long shadows, one hand resting on railing, wind-swept clothing, rich atmospheric 2D anime composition",
+    "width": 1152,
+    "height": 896,
+    "seed": 20206
+  },
+  {
+    "id": "kc07",
+    "category": "character_recognition_mid",
+    "character": "Serena (Pokemon)",
+    "series": "Pokemon",
+    "trigger": "serena (pokemon), pokemon",
+    "prompt": "1girl, solo, serena (pokemon), pokemon, blue eyes, blonde hair, long hair, hat, indoors in a cozy wooden library with floating dust motes in warm sunbeams, holding an open hardcover book with both hands, detailed 2D anime illustration",
+    "width": 1024,
+    "height": 1024,
+    "seed": 20207
+  },
+  {
+    "id": "kc08",
+    "category": "character_recognition_mid",
+    "character": "La+ Darknesss",
+    "series": "Hololive",
+    "trigger": "la+ darknesss, hololive",
+    "prompt": "1girl, solo, la+ darknesss, hololive, demon horns, pointy ears, striped horns, black horns, dramatic chiaroscuro night scene under a bright full moon, standing on a balcony, cool silver rim lighting, expressive gaze, high-contrast 2D anime illustration",
+    "width": 896,
+    "height": 1152,
+    "seed": 20208
+  },
+  {
+    "id": "kc09",
+    "category": "character_recognition_mid",
+    "character": "Serika (Blue Archive)",
+    "series": "Blue Archive",
+    "trigger": "serika (blue archive), blue archive",
+    "prompt": "1girl, solo, serika (blue archive), blue archive, cat ears, extra ears, red eyes, black hair, walking along a coastal boardwalk in late afternoon breeze, looking back over shoulder with a gentle smile, sparkling ocean horizon, vibrant 2D anime illustration",
+    "width": 1152,
+    "height": 896,
+    "seed": 20209
+  },
+  {
+    "id": "kc10",
+    "category": "character_recognition_mid",
+    "character": "Frederica Bernkastel",
+    "series": "Umineko No Naku Koro Ni",
+    "trigger": "frederica bernkastel, umineko no naku koro ni",
+    "prompt": "1girl, solo, frederica bernkastel, umineko no naku koro ni, purple eyes, blue hair, long hair, ribbon, half-body composition with dramatic diagonal framing, reaching one hand slightly toward viewer, accurate fingers, swirling autumn leaves, dynamic 2D anime art",
+    "width": 896,
+    "height": 1152,
+    "seed": 20210
+  },
+  {
+    "id": "kc11",
+    "category": "character_recognition_mid",
+    "character": "Zero Two (Darling In The Franxx)",
+    "series": "Darling In The Franxx",
+    "trigger": "zero two (darling in the franxx), darling in the franxx",
+    "prompt": "1girl, solo, zero two (darling in the franxx), darling in the franxx, horns, red horns, green eyes, pink hair, upper body portrait, dramatic golden hour rim lighting, wind blowing hair across shoulder, expressive eyes looking at viewer, scenic sky background, crisp 2D anime illustration",
+    "width": 896,
+    "height": 1152,
+    "seed": 20211
+  },
+  {
+    "id": "kc12",
+    "category": "character_recognition_mid",
+    "character": "Kitagawa Marin",
+    "series": "Sono Bisque Doll Wa Koi Wo Suru",
+    "trigger": "kitagawa marin, sono bisque doll wa koi wo suru",
+    "prompt": "1girl, solo, kitagawa marin, sono bisque doll wa koi wo suru, red eyes, blonde hair, long hair, dynamic action pose mid-leap across city rooftops at twilight, dramatic low-angle perspective, flowing fabric and hair, bold lighting contrast, clean 2D key visual anime art",
+    "width": 1152,
+    "height": 896,
+    "seed": 20212
+  }
+]

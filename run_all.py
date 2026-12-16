@@ -292,13 +292,16 @@ def main() -> None:
         return
 
     # Stage 2A: C2F (arXiv:2612.17983) On-Policy Rollouts + Gemini Decision-2 Continuous Rewards
+    # Prefer repo's enriched dpo_prompts_1500.json (60% OC / 20% @artist / 10% character / 10% char+@artist)
+    repo_rl_prompts = ROOT / "data" / "dpo_prompts_1500.json"
+    rl_prompts_path = repo_rl_prompts if repo_rl_prompts.exists() else (data_dir / "dpo_prompts_1500.json")
     nft_dir = drive_root / "nft_iter1"
     run(
         [
             py,
             "train/generate_nft_rollouts.py",
             "--prompts",
-            str(data_dir / "dpo_prompts_1500.json"),
+            str(rl_prompts_path),
             "--out-dir",
             str(nft_dir),
             "--prev-ckpt",
@@ -342,7 +345,7 @@ def main() -> None:
                 "--beta-nft",
                 "1.0",
                 "--kl-weight",
-                "0.04",
+                "0.05",
                 "--colors-ortho",
                 "--lr",
                 "2.5e-5",

@@ -42,12 +42,18 @@ def generate_benchmark_images(
     negative_prompt: str,
     batch_size: int = 4,
     skip_existing: bool = True,
+    keep_base_llm_adapter: bool = False,
 ) -> Dict[str, Path]:
     import torch
     from train.common_anima import load_anima_pipeline
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    pipe = load_anima_pipeline(model_id=model_id, lora_path=lora_path, dtype=torch.bfloat16)
+    pipe = load_anima_pipeline(
+        model_id=model_id,
+        lora_path=lora_path,
+        keep_base_llm_adapter=keep_base_llm_adapter,
+        dtype=torch.bfloat16,
+    )
 
     paths: Dict[str, Path] = {}
     pending_by_size: Dict[tuple[int, int], List[Dict[str, Any]]] = defaultdict(list)
@@ -150,6 +156,7 @@ def main() -> None:
     parser.add_argument("--run-name", default="anima-2.9b-run")
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--lora-path", default=None, help="Optional LoRA/DoRA adapter dir or safetensors")
+    parser.add_argument("--keep-base-llm-adapter", action="store_true", help="Keep base Anima llm_adapter (for character/artist A/B testing)")
     parser.add_argument("--steps", type=int, default=28)
     parser.add_argument("--batch-size", type=int, default=4, help="GPU batch size for eval generation (4-6 on A100/H100)")
     parser.add_argument("--guidance-scale", type=float, default=4.5)
@@ -177,6 +184,7 @@ def main() -> None:
             guidance_scale=args.guidance_scale,
             negative_prompt=args.negative_prompt,
             batch_size=args.batch_size,
+            keep_base_llm_adapter=args.keep_base_llm_adapter,
         )
 
     engine = DecisionRewardEngine(

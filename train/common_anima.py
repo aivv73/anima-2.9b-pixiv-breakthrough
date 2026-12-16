@@ -118,6 +118,7 @@ def load_anima_pipeline(
     model_id: str = "CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers",
     lora_path: Optional[str] = None,
     merge_lora: bool = False,
+    keep_base_llm_adapter: bool = False,
     dtype: torch.dtype = torch.bfloat16,
     device: str = "cuda",
 ):
@@ -171,10 +172,12 @@ def load_anima_pipeline(
         if merge_lora:
             pipe.transformer = pipe.transformer.merge_and_unload()
         llm_adapter_ckpt = lp / "llm_adapter.pt"
-        if llm_adapter_ckpt.exists():
+        if llm_adapter_ckpt.exists() and not keep_base_llm_adapter:
             state = torch.load(llm_adapter_ckpt, map_location="cpu", weights_only=True)
             pipe.llm_adapter.load_state_dict(state, strict=True)
             print(f"Loaded harmonized llm_adapter from {llm_adapter_ckpt}")
+        elif keep_base_llm_adapter and llm_adapter_ckpt.exists():
+            print("Keeping original frozen base Anima-2.9B llm_adapter (--keep-base-llm-adapter).")
 
     pipe.to(device)
     return pipe

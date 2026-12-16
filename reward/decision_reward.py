@@ -92,15 +92,17 @@ def build_pixiv_2d_questions(include_prompt_adherence: bool = True) -> Dict[str,
         "composition_lighting": {
             "type": "score",
             "instructions": (
-                "Rate the framing, camera composition, depth, background integration, and anime "
-                "lighting/atmosphere (rim light, bounce light, mood). Avoid harsh oversaturated burn."
+                "Rate the framing, camera composition, dramatic visual impact, depth, background integration, "
+                "and expressive 2D anime lighting/contrast (rim light, bold shadows, atmospheric mood). "
+                "Reward confident, cinematic, memorable compositions over timid, flat, or overly safe generic layouts. "
+                "Avoid harsh clipped oversaturated burn."
             ),
             "criteria": [
                 "1: Cluttered, cropped awkwardly, or completely incoherent background/lighting",
-                "2: Plain/flat composition with weak or inconsistent lighting",
-                "3: Competent framing and pleasant standard lighting",
-                "4: Dynamic, well-balanced illustration composition with rich anime atmosphere",
-                "5: Cinema-grade 2D illustration composition with breathtaking atmospheric lighting and depth",
+                "2: Plain, timid, or flat composition with weak/washed-out lighting",
+                "3: Competent framing and pleasant standard lighting, but visually safe/unremarkable",
+                "4: Bold, dynamic illustration composition with rich contrast and strong anime atmosphere",
+                "5: Cinema-grade dramatic 2D illustration composition with breathtaking lighting, contrast, and visual presence",
             ],
         },
         # Binary defect detectors (noul -> calibrated probability in [0, 1])
