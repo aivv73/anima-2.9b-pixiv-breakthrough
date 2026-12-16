@@ -548,7 +548,8 @@ class DecisionRewardEngine:
         items: Sequence[Tuple[str | Path | bytes, Optional[str]]],
         max_workers: int = 8,
         max_side: int = 1024,
-    ) -> List[RewardResult]:
+        ignore_errors: bool = False,
+    ) -> List[Optional[RewardResult]]:
         """Score a batch of (image, prompt) items concurrently."""
         results: List[Optional[RewardResult]] = [None] * len(items)
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
@@ -558,5 +559,10 @@ class DecisionRewardEngine:
             }
             for fut in concurrent.futures.as_completed(futs):
                 idx = futs[fut]
-                results[idx] = fut.result()
-        return [r for r in results if r is not None]
+                try:
+                    results[idx] = fut.result()
+                except Exception:
+                    if not ignore_errors:
+                        raise
+                    results[idx] = None
+        return results if ignore_errors else [r for r in results if r is not None]

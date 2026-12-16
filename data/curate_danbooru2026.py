@@ -354,10 +354,20 @@ def main() -> None:
                 [(raw_map[c["id"]], None) for c in valid_chunk],
                 max_workers=args.workers,
                 max_side=896,
+                ignore_errors=True,
             )
 
             chunk_passed = 0
+            chunk_blocked = 0
             for c, res in zip(valid_chunk, results):
+                if res is None:
+                    chunk_blocked += 1
+                    entry = {k: v for k, v in c.items() if k not in ("tar", "offset", "size")}
+                    entry["passed"] = False
+                    entry["reject_reason"] = "api_blocked"
+                    entry["image_path"] = ""
+                    f_prog.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                    continue
                 total_tokens += res.input_tokens
                 p_25d = res.defects.get("is_25d_or_3d_plastic", 0.0)
                 p_hand = res.defects.get("has_anatomy_or_hand_defect", 0.0)
@@ -415,7 +425,7 @@ def main() -> None:
             est_usd = total_tokens * 0.10 / 1_000_000
             print(
                 f"[Chunk {start+len(chunk):5d}/{len(todo)}] +{chunk_passed} passed (total={len(passed):,}/{desired_pool:,}) | "
-                f"rej 2.5D={rej_25d}, defect={rej_defect}, low={rej_low}, dl_err={dl_fail} | "
+                f"rej 2.5D={rej_25d}, defect={rej_defect}, low={rej_low}, blocked={chunk_blocked}, dl_err={dl_fail} | "
                 f"~${est_usd:.2f} | {elapsed:.1f}m",
                 flush=True,
             )

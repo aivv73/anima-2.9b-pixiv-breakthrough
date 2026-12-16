@@ -96,14 +96,24 @@ class MultimodalDiversityEngine:
         raise last_err or RuntimeError("Embedding API failed")
 
     def embed_batch(
-        self, images: Sequence[str | Path | bytes], max_workers: int = 8, max_side: int = 512
+        self,
+        images: Sequence[str | Path | bytes],
+        max_workers: int = 8,
+        max_side: int = 512,
+        ignore_errors: bool = True,
     ) -> List[List[float]]:
         out: List[Optional[List[float]]] = [None] * len(images)
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
             futs = {pool.submit(self.embed_image, im, max_side): i for i, im in enumerate(images)}
             for fut in concurrent.futures.as_completed(futs):
-                out[futs[fut]] = fut.result()
-        return [v for v in out if v is not None]
+                idx = futs[fut]
+                try:
+                    out[idx] = fut.result()
+                except Exception:
+                    if not ignore_errors:
+                        raise
+                    out[idx] = [0.0] * self.output_dimensionality
+        return [v if v is not None else [0.0] * self.output_dimensionality for v in out]
 
     def greedy_deduplicate_by_score(
         self,
