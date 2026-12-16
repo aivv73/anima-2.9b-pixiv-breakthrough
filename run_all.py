@@ -19,6 +19,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parent
+
 
 def run(cmd: list[str], title: str) -> None:
     print(f"\n{'='*72}\n>>> {title}\n>>> {' '.join(cmd)}\n{'='*72}\n", flush=True)
