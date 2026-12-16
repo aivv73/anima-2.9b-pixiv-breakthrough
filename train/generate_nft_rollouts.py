@@ -1,8 +1,14 @@
-"""Generate ALL K=6 on-policy rollouts per prompt and assign continuous DiffusionNFT rewards r in [0, 1].
+"""Generate K=6 on-policy rollouts per prompt with C2F (Coarse-to-Fine, arXiv:2612.17983) exploration
+and continuous DiffusionNFT (ICLR 2026 Oral) rewards from Gemini Decision-2.
 
-Unlike DPO (which discards 4 of 6 rollouts), DiffusionNFT (ICLR 2026 Oral, arXiv:2509.16117)
-learns from EVERY single rollout using continuous group-normalized + absolute rewards from
-`gemini-decision-2` (anti-2.5D + hands + eyes + prompt adherence) + `gemini-embedding-2` diversity!
+C2F-DiffusionNFT breakthrough:
+  - For each coarse prompt, generates 3 direct coarse rollouts + 3 fine-grained expansions
+    synthesized by `gemini-4-hydrogen` (varying camera angle, lighting, hand gesture, 2D brushwork).
+  - Dual Reward Gate via `gemini-decision-2` evaluated STRICTLY against the ORIGINAL coarse prompt:
+      Gate 1: Fine rollout beats coarse median reward and passes anti-2.5D gate (is_25d <= 0.25).
+      Gate 2: Fine rollout preserves high adherence (>= 0.72) to the ORIGINAL coarse prompt.
+  - Surviving diverse fine trajectories are stored under `coarse_prompt`, transferring rich,
+    non-collapsed Pixiv 2D variety into short-prompt generation!
 """
 
 from __future__ import annotations
@@ -10,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -21,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from data.caption_hydrogen import _call_hydrogen
 from eval.run_eval import DEFAULT_NEGATIVE
 from reward.decision_reward import DecisionRewardEngine
 from reward.embedding_diversity import MultimodalDiversityEngine
@@ -31,16 +39,46 @@ def _sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, x))))
 
 
+def expand_coarse_to_fine(coarse_prompt: str, n_fine: int, api_key: str) -> List[str]:
+    """Use Gemini 4 Hydrogen (thinking=LOW) to create diverse fine-grained visual modes of a coarse prompt."""
+    instruction = (
+        f"You are expanding a coarse anime illustration prompt into {n_fine} visually distinct, "
+        f"fine-grained pure 2D Pixiv anime prompts while STRICTLY keeping every original subject, "
+        f"character trait, and setting from the coarse prompt.\n"
+        f"Coarse prompt: {coarse_prompt}\n\n"
+        f"For each of the {n_fine} expansions, vary ONE different combination of:\n"
+        f"- camera angle / framing (e.g., low-angle dynamic, close-up expressive, wide environmental)\n"
+        f"- atmospheric 2D anime lighting (e.g., golden rim light, soft overcast bounce, dramatic twilight)\n"
+        f"- natural hand gesture / subtle pose / flowing hair movement\n"
+        f"- pure 2D Japanese Pixiv illustration finish (crisp cel lineart, painterly watercolor wash, vibrant key visual)\n"
+        f"NEVER introduce 2.5D, 3D, CGI, or contradicting characters. "
+        f"Return ONLY a JSON array of {n_fine} strings."
+    )
+    try:
+        raw = _call_hydrogen(
+            api_key=api_key,
+            parts=[{"text": instruction}],
+            model="gemini-4-hydrogen",
+            thinking_level="LOW",
+            max_output_tokens=2048,
+            temperature=0.85,
+            response_mime_type="application/json",
+        )
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            clean = [str(x).strip() for x in parsed if str(x).strip()]
+            if len(clean) >= n_fine:
+                return clean[:n_fine]
+    except Exception as e:
+        print(f"  C2F expansion fallback (Hydrogen error: {e})", flush=True)
+    return [coarse_prompt] * n_fine
+
+
 def normalize_group_nft_rewards(
     raw_rewards: List[float],
     is_25d_probs: List[float],
     temp: float = 1.5,
 ) -> List[float]:
-    """Map group rewards into smooth calibrated r in [0.02, 0.98] for DiffusionNFT.
-
-    Combines group-relative z-score (strong contrast within each prompt) with hard
-    anti-2.5D suppression (any rollout with P(2.5D) > 0.35 is forced into negative branch r <= 0.10!).
-    """
     n = len(raw_rewards)
     mean_r = sum(raw_rewards) / max(n, 1)
     var_r = sum((x - mean_r) ** 2 for x in raw_rewards) / max(n, 1)
@@ -50,7 +88,6 @@ def normalize_group_nft_rewards(
     for raw, p25d in zip(raw_rewards, is_25d_probs):
         z = (raw - mean_r) / std_r
         r = _sigmoid(z * temp)
-        # Hard negative-aware suppression for 2.5D / plastic generations!
         if p25d > 0.35:
             r = min(r, max(0.02, 0.15 * (1.0 - p25d)))
         out.append(max(0.02, min(0.98, r)))
@@ -58,20 +95,25 @@ def normalize_group_nft_rewards(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate DiffusionNFT rollouts with Gemini Decision-2 continuous rewards.")
+    parser = argparse.ArgumentParser(
+        description="Generate C2F-DiffusionNFT rollouts with Gemini Decision-2 continuous rewards."
+    )
     parser.add_argument("--prompts", required=True, help="JSON list of diverse Pixiv 2D prompts")
     parser.add_argument("--out-dir", required=True, help="Output dir for rollouts & nft_rollouts.jsonl")
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--prev-ckpt", default=None, help="Previous checkpoint (Stage 1 SFT or prior NFT iter)")
     parser.add_argument("--k-rollouts", type=int, default=6)
     parser.add_argument("--steps", type=int, default=26)
+    parser.add_argument("--c2f-explore", action="store_true", help="Enable C2F-GRPO (arXiv:2612.17983) coarse-to-fine exploration")
+    parser.add_argument("--c2f-min-adherence", type=float, default=0.72, help="Gate 2: min coarse-prompt adherence for fine rollouts")
     parser.add_argument("--use-diversity", action="store_true", help="Add Embedding-2 diversity bonus")
     parser.add_argument("--diversity-weight", type=float, default=0.12)
-    parser.add_argument("--min-group-std", type=float, default=0.03, help="Skip zero-variance groups")
+    parser.add_argument("--min-group-std", type=float, default=0.03)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()
 
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     out_dir = Path(args.out_dir)
     img_root = out_dir / "rollouts"
     img_root.mkdir(parents=True, exist_ok=True)
@@ -96,9 +138,9 @@ def main() -> None:
     reward_engine = DecisionRewardEngine(cache_path=out_dir / "nft_decision_cache.sqlite")
     div_engine = MultimodalDiversityEngine() if args.use_diversity else None
 
-    # Mix normal CFG and slightly lower CFG so DiffusionNFT also learns cleaner low-CFG trajectories
-    cfg_schedule = [4.0, 4.5, 5.0, 3.5, 4.2, 4.8]
+    cfg_schedule = [4.0, 4.5, 5.0, 3.8, 4.4, 4.8]
     total_written = 0
+    total_c2f_accepted = 0
 
     with jsonl_path.open("a", encoding="utf-8") as f_out:
         for idx, item in enumerate(prompts, 1):
@@ -106,11 +148,18 @@ def main() -> None:
             if pid in done_ids:
                 continue
 
-            prompt = item["prompt"]
+            coarse_prompt = item["prompt"]
             w = int(item.get("width", 896))
             h = int(item.get("height", 1152))
             p_dir = img_root / pid
             p_dir.mkdir(parents=True, exist_ok=True)
+
+            # C2F: half coarse prompts, half fine-grained Hydrogen expansions
+            n_coarse = args.k_rollouts // 2 if args.c2f_explore else args.k_rollouts
+            n_fine = args.k_rollouts - n_coarse
+            gen_prompts = [coarse_prompt] * n_coarse
+            if n_fine > 0:
+                gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key)
 
             rollout_paths: List[Path] = []
             t0 = time.time()
@@ -123,7 +172,7 @@ def main() -> None:
                 gen = torch.Generator(device="cuda").manual_seed(seed)
                 cfg = cfg_schedule[k % len(cfg_schedule)]
                 out = pipe(
-                    prompt=prompt,
+                    prompt=gen_prompts[k],
                     negative_prompt=DEFAULT_NEGATIVE,
                     width=w,
                     height=h,
@@ -133,30 +182,71 @@ def main() -> None:
                 )
                 out.images[0].save(rp)
 
-            scores = reward_engine.score_batch([(p, prompt) for p in rollout_paths], max_workers=args.workers)
-            raw_rewards = [s.composite_reward for s in scores]
-            p25ds = [s.defects.get("is_25d_or_3d_plastic", 0.0) for s in scores]
+            # Evaluate ALL K rollouts strictly against the ORIGINAL coarse_prompt!
+            scores = reward_engine.score_batch(
+                [(p, coarse_prompt) for p in rollout_paths],
+                max_workers=args.workers,
+                ignore_errors=True,
+            )
 
-            if div_engine is not None and len(rollout_paths) > 1:
-                vecs = div_engine.embed_batch(rollout_paths, max_workers=args.workers)
+            valid_indices = [k for k, s in enumerate(scores) if s is not None]
+            if len(valid_indices) < 2:
+                continue
+
+            # C2F Dual Reward Gates for fine-expanded trajectories (k >= n_coarse)
+            coarse_scores = sorted(
+                scores[k].composite_reward for k in valid_indices if k < n_coarse
+            )
+            coarse_median = coarse_scores[len(coarse_scores) // 2] if coarse_scores else 0.0
+
+            kept_indices: List[int] = []
+            for k in valid_indices:
+                s = scores[k]
+                if k < n_coarse:
+                    kept_indices.append(k)
+                else:
+                    adherence = s.scores.get("prompt_adherence", 0.0)
+                    p25d = s.defects.get("is_25d_or_3d_plastic", 0.0)
+                    # Gate 1 (beats coarse median & pure 2D) + Gate 2 (faithful to original coarse prompt)
+                    if (
+                        s.composite_reward >= coarse_median
+                        and p25d <= 0.25
+                        and adherence >= args.c2f_min_adherence
+                    ):
+                        kept_indices.append(k)
+                        total_c2f_accepted += 1
+
+            if len(kept_indices) < 2:
+                continue
+
+            raw_rewards = [scores[k].composite_reward for k in kept_indices]
+            p25ds = [scores[k].defects.get("is_25d_or_3d_plastic", 0.0) for k in kept_indices]
+
+            if div_engine is not None:
+                vecs = div_engine.embed_batch(
+                    [rollout_paths[k] for k in kept_indices], max_workers=args.workers
+                )
                 div_scores = div_engine.group_diversity_scores(vecs)
                 raw_rewards = [r + args.diversity_weight * d for r, d in zip(raw_rewards, div_scores)]
 
             mean_r = sum(raw_rewards) / len(raw_rewards)
             std_r = math.sqrt(sum((x - mean_r) ** 2 for x in raw_rewards) / len(raw_rewards))
             if std_r < args.min_group_std:
-                print(f"[{idx}/{len(prompts)}] {pid}: skipped low-variance group (std={std_r:.4f})", flush=True)
                 continue
 
             nft_rs = normalize_group_nft_rewards(raw_rewards, p25ds)
-            for k, (rp, s, raw_r, r_nft) in enumerate(zip(rollout_paths, scores, raw_rewards, nft_rs)):
+            for k, raw_r, r_nft in zip(kept_indices, raw_rewards, nft_rs):
+                s = scores[k]
                 rec = {
                     "prompt_id": pid,
                     "k": k,
-                    "prompt": prompt,
+                    "source_mode": "fine_c2f" if k >= n_coarse else "coarse",
+                    # Always store under coarse_prompt so DiffusionNFT transfers diverse modes to short prompts!
+                    "prompt": coarse_prompt,
+                    "gen_prompt": gen_prompts[k],
                     "width": w,
                     "height": h,
-                    "image_path": str(rp),
+                    "image_path": str(rollout_paths[k]),
                     "raw_reward": raw_r,
                     "nft_r": r_nft,
                     "is_25d": s.defects.get("is_25d_or_3d_plastic", 0.0),
@@ -166,15 +256,18 @@ def main() -> None:
                 f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 total_written += 1
             f_out.flush()
+            c2f_in_group = sum(1 for k in kept_indices if k >= n_coarse)
             print(
-                f"[{idx}/{len(prompts)}] {pid}: +{len(rollout_paths)} NFT rollouts | "
-                f"raw=[{min(raw_rewards):+.2f}..{max(raw_rewards):+.2f}] | "
-                f"r=[{min(nft_rs):.2f}..{max(nft_rs):.2f}] | {time.time()-t0:.1f}s",
+                f"[{idx}/{len(prompts)}] {pid}: +{len(kept_indices)} NFT rollouts (C2F kept={c2f_in_group}/{n_fine}) | "
+                f"raw=[{min(raw_rewards):+.2f}..{max(raw_rewards):+.2f}] | {time.time()-t0:.1f}s",
                 flush=True,
             )
 
     reward_engine.close()
-    print(f"Done! Wrote {total_written:,} continuous-reward DiffusionNFT rollouts -> {jsonl_path}", flush=True)
+    print(
+        f"Done! Wrote {total_written:,} C2F-DiffusionNFT rollouts ({total_c2f_accepted:,} gated fine transfers) -> {jsonl_path}",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

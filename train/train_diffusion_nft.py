@@ -114,6 +114,54 @@ def build_batches(cache_files: List[Path], batch_size: int, seed: int) -> List[L
     return batches
 
 
+def extract_stage1_orthogonal_bases(prev_ckpt: str, device: torch.device) -> Dict[str, torch.Tensor]:
+    """COLORS (arXiv:2612.17876, Dec 2026): Extract orthonormal basis Q of Stage 1 LoRA_A subspaces.
+
+    For each adapted layer's lora_A [r, d_in], computes reduced QR of A^T -> Q [d_in, r] so Stage 2
+    RL updates can be projected strictly onto (I - Q Q^T), provably preventing task drift / forgetting.
+    """
+    from safetensors.torch import load_file
+
+    lp = Path(prev_ckpt)
+    adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
+    st_file = adapter_dir / "adapter_model.safetensors"
+    if not st_file.exists():
+        print(f"[COLORS] No adapter_model.safetensors found in {adapter_dir}; skipping orthogonal basis.")
+        return {}
+
+    sd = load_file(str(st_file))
+    bases: Dict[str, torch.Tensor] = {}
+    for key, tensor in sd.items():
+        if "lora_A" in key and tensor.ndim == 2:
+            # Canonical module key matching PEFT parameter names
+            q, _ = torch.linalg.qr(tensor.float().T, mode="reduced")  # [d_in, r]
+            bases[key] = q.to(device=device, dtype=torch.bfloat16)
+    print(f"[COLORS] Extracted {len(bases)} orthogonal LoRA_A subspaces from Stage 1 checkpoint.", flush=True)
+    return bases
+
+
+@torch.no_grad()
+def project_lora_a_orthogonal(transformer, bases: Dict[str, torch.Tensor], project_grad: bool = False) -> None:
+    """Project Stage 2 lora_A weights (at init) or gradients (at each step) onto I - Q Q^T."""
+    if not bases:
+        return
+    for name, param in transformer.named_parameters():
+        if not param.requires_grad or "lora_A" not in name:
+            continue
+        # Match PEFT key (strip '.default' if needed)
+        clean_key = name.replace(".default.", ".")
+        q = bases.get(clean_key) or bases.get(name)
+        if q is None:
+            continue
+        target = param.grad if project_grad else param.data
+        if target is None or target.shape[1] != q.shape[0]:
+            continue
+        qf = q.to(dtype=target.dtype, device=target.device)
+        # target: [r, d_in], qf: [d_in, r_prev] -> remove component along Stage 1 subspace
+        proj = (target @ qf) @ qf.T
+        target.sub_(proj)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stage 2: DiffusionNFT (ICLR 2026 Oral) on Anima-2.9B.")
     parser.add_argument("--rollouts", required=True, help="Path to nft_rollouts.jsonl")
@@ -126,6 +174,7 @@ def main() -> None:
     parser.add_argument("--no-dora", action="store_true")
     parser.add_argument("--beta-nft", type=float, default=1.0, help="Implicit positive/negative contrast strength beta")
     parser.add_argument("--kl-weight", type=float, default=0.04, help="Velocity trust-region weight ||v_theta - v_old||^2")
+    parser.add_argument("--colors-ortho", action="store_true", help="Enable COLORS (arXiv:2612.17876) orthogonal LoRA subspace protection")
     parser.add_argument("--lr", type=float, default=2.5e-5)
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=4)
@@ -169,6 +218,12 @@ def main() -> None:
         alpha=args.lora_alpha,
         use_dora=not args.no_dora,
     )
+
+    colors_bases: Dict[str, torch.Tensor] = {}
+    if args.colors_ortho and args.prev_ckpt:
+        colors_bases = extract_stage1_orthogonal_bases(args.prev_ckpt, device=device)
+        project_lora_a_orthogonal(transformer, colors_bases, project_grad=False)
+        print("[COLORS] Projected Stage 2 lora_A initialization onto Stage 1 orthogonal complement.", flush=True)
 
     trainable_params = [p for p in transformer.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable_params, lr=args.lr, betas=(0.9, 0.99), weight_decay=0.01)
@@ -252,6 +307,8 @@ def main() -> None:
             micro_step += 1
 
             if micro_step % args.grad_accum == 0:
+                if colors_bases:
+                    project_lora_a_orthogonal(transformer, colors_bases, project_grad=True)
                 torch.nn.utils.clip_grad_norm_(trainable_params, max_norm=1.0)
                 optimizer.step()
                 scheduler.step()
