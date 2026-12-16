@@ -212,16 +212,30 @@ def stream_filter_danbooru2026_metadata(
                 flush=True,
             )
 
-    # Sort primarily by score + slight freshness boost for 2026 posts!
+    # Sort primarily by score + 2026 freshness bonus, then interleave g & s 50/50
+    # so general-rated Pixiv art isn't crowded out by high-score sensitive posts!
     def _rank_key(x: Dict[str, Any]) -> float:
         year_bonus = 1.25 if x["created_at"].startswith("2026") else 1.0
         return (x["score"] + 0.15 * x["fav_count"]) * year_bonus
 
-    collected.sort(key=_rank_key, reverse=True)
-    selected = collected[:candidate_limit]
+    g_list = sorted([x for x in collected if x["rating"] == "g"], key=_rank_key, reverse=True)
+    s_list = sorted([x for x in collected if x["rating"] != "g"], key=_rank_key, reverse=True)
+
+    selected: List[Dict[str, Any]] = []
+    ig = is_ = 0
+    while len(selected) < candidate_limit and (ig < len(g_list) or is_ < len(s_list)):
+        if ig < len(g_list):
+            selected.append(g_list[ig])
+            ig += 1
+        if len(selected) < candidate_limit and is_ < len(s_list):
+            selected.append(s_list[is_])
+            is_ += 1
+
     n_2026 = sum(1 for x in selected if x["created_at"].startswith("2026"))
+    n_g = sum(1 for x in selected if x["rating"] == "g")
     print(
-        f"Selected top {len(selected):,} fresh Pixiv candidates ({n_2026:,} from 2026, {len(selected)-n_2026:,} from {min_year}).",
+        f"Selected top {len(selected):,} balanced Pixiv candidates "
+        f"({n_2026:,} from 2026 | g={n_g:,}, s={len(selected)-n_g:,}).",
         flush=True,
     )
     return selected
@@ -255,20 +269,22 @@ def main() -> None:
         description="Curate 6k-8k fresh 2025-2026 pure-2D Pixiv waifus from nyanko-devs/danbooru2026."
     )
     parser.add_argument("--work-dir", required=True)
-    parser.add_argument("--candidate-limit", type=int, default=20000)
-    parser.add_argument("--target-golden", type=int, default=7000)
+    parser.add_argument("--candidate-limit", type=int, default=50000)
+    parser.add_argument("--target-golden", type=int, default=6500)
     parser.add_argument("--min-year", type=int, default=2025, help="Focus on fresh 2025-2026 posts")
-    parser.add_argument("--min-score", type=int, default=35)
+    parser.add_argument("--min-score", type=int, default=30)
     parser.add_argument("--min-side", type=int, default=1024)
     parser.add_argument("--ratings", default="g,s")
     parser.add_argument("--allow-non-pixiv", action="store_true", help="Include non-Pixiv Danbooru posts too")
-    parser.add_argument("--chunk-size", type=int, default=300)
+    parser.add_argument("--chunk-size", type=int, default=400)
     parser.add_argument("--max-save-side", type=int, default=1536)
     parser.add_argument("--max-25d-prob", type=float, default=0.22)
-    parser.add_argument("--max-defect-prob", type=float, default=0.35)
-    parser.add_argument("--min-composite", type=float, default=0.45)
+    parser.add_argument("--max-hand-prob", type=float, default=0.38)
+    parser.add_argument("--max-face-prob", type=float, default=0.30)
+    parser.add_argument("--max-artifact-prob", type=float, default=0.55)
+    parser.add_argument("--min-composite", type=float, default=0.42)
     parser.add_argument("--dedup-threshold", type=float, default=0.92)
-    parser.add_argument("--workers", type=int, default=16)
+    parser.add_argument("--workers", type=int, default=32)
     parser.add_argument("--skip-embed-dedup", action="store_true")
     args = parser.parse_args()
 
@@ -380,7 +396,11 @@ def main() -> None:
                     ok = False
                     reason = "25d"
                     rej_25d += 1
-                elif max(p_hand, p_face, p_art) > args.max_defect_prob:
+                elif (
+                    p_hand > args.max_hand_prob
+                    or p_face > args.max_face_prob
+                    or p_art > args.max_artifact_prob
+                ):
                     ok = False
                     reason = "defect"
                     rej_defect += 1
