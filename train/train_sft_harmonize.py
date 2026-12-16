@@ -1,13 +1,12 @@
-"""Stage 1: Joint 40-Layer Harmonization SFT for Anima-2.9B on Golden Pixiv 2D Dataset.
+"""Stage 1: Joint 40-Layer Harmonization SFT + SPARE (Aug 2026) for Anima-2.9B.
 
-Fixes Preview v1's core bottleneck (28 frozen base layers + 12 newly trained layers) by
-jointly training high-rank DoRA/LoRA across ALL 40 CosmosTransformer3DModel blocks plus
-low-LR AnimaLLMAdapter harmonization using exact CONST flow-matching velocity loss.
-
-Phase 1: Pre-caches Wan VAE latents + Qwen3-0.6B hidden states + T5 token IDs to disk,
-         then unloads VAE and Qwen3 from VRAM so 80GB A100/H100 trains fast at 1024px.
-Phase 2: Bucketed bf16 training with gradient checkpointing, 10% CFG caption dropout,
-         and periodic checkpoints to Google Drive.
+Breakthrough upgrades:
+  1. Unfreezes/harmonizes ALL 40 CosmosTransformer3DModel blocks via high-rank DoRA + low-LR
+     AnimaLLMAdapter (eliminating Preview v1's 28-frozen / 12-new layer seam).
+  2. SPARE (Structural Parameter-Free Affinity Regularization for Flow Matching, Aug 2026):
+     Aligns intermediate transformer token affinities (block 16/40) with clean Wan-VAE latent
+     token affinities via KL divergence across intra- and cross-image tokens.
+     ZERO external encoder (no ImageNet/DINOv2 2.5D bias!), ZERO extra parameters!
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ import sys
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import torch
 import torch.nn.functional as F
@@ -42,12 +41,82 @@ from train.common_anima import (
 )
 
 
+def patchify_wan_latent_tokens(x_0: torch.Tensor) -> torch.Tensor:
+    """Patchify normalized Wan latent [B, C=16, T=1, H_l, W_l] with patch_size=(1, 2, 2) -> [B, P, 64]."""
+    bsz, c, t, h, w = x_0.shape
+    # Ensure divisible by 2
+    h2, w2 = (h // 2) * 2, (w // 2) * 2
+    x = x_0[:, :, :, :h2, :w2]
+    x = x.reshape(bsz, c, t, h2 // 2, 2, w2 // 2, 2)
+    x = x.permute(0, 2, 3, 5, 1, 4, 6).reshape(bsz, t * (h2 // 2) * (w2 // 2), c * 4)
+    return x
+
+
+def compute_spare_loss(
+    h_mid: torch.Tensor,
+    x_0_clean: torch.Tensor,
+    tau: float = 0.1,
+    max_tokens: int = 256,
+) -> torch.Tensor:
+    """SPARE (Aug 2026): KL divergence between clean-latent & intermediate-layer token affinities.
+
+    Computes both intra-image and cross-image affinities over subsampled batch tokens.
+    """
+    z_tok = patchify_wan_latent_tokens(x_0_clean.detach().float())  # [B, P, 64]
+    h_tok = h_mid.float()                                           # [B, P', D]
+
+    p_common = min(z_tok.shape[1], h_tok.shape[1])
+    z_flat = z_tok[:, :p_common, :].reshape(-1, z_tok.shape[-1])
+    h_flat = h_tok[:, :p_common, :].reshape(-1, h_tok.shape[-1])
+
+    total_n = z_flat.shape[0]
+    if total_n > max_tokens:
+        perm = torch.randperm(total_n, device=h_flat.device)[:max_tokens]
+        z_flat = z_flat[perm]
+        h_flat = h_flat[perm]
+
+    z_norm = F.normalize(z_flat, dim=-1)
+    h_norm = F.normalize(h_flat, dim=-1)
+
+    # Pairwise cosine affinity matrices (intra + cross-image in batch)
+    t_aff = (z_norm @ z_norm.T) / tau
+    s_aff = (h_norm @ h_norm.T) / tau
+
+    # Mask self-diagonal so attention focuses on structural relations between distinct tokens
+    eye = torch.eye(t_aff.shape[0], device=t_aff.device, dtype=torch.bool)
+    t_aff = t_aff.masked_fill(eye, -1e9)
+    s_aff = s_aff.masked_fill(eye, -1e9)
+
+    p_target = F.softmax(t_aff, dim=-1).detach()
+    log_p_student = F.log_softmax(s_aff, dim=-1)
+    return F.kl_div(log_p_student, p_target, reduction="batchmean")
+
+
+def register_spare_hook(transformer, layer_idx: int) -> Tuple[List[torch.Tensor], Any]:
+    """Attach a forward hook onto CosmosTransformer3DModel block `layer_idx` (works through PEFT wrapper)."""
+    base = transformer.base_model.model if hasattr(transformer, "base_model") else transformer
+    blocks = getattr(base, "transformer_blocks", None) or getattr(base, "blocks", None)
+    if blocks is None or layer_idx >= len(blocks):
+        raise ValueError(f"Could not find transformer block {layer_idx} for SPARE hook.")
+
+    captured: List[torch.Tensor] = []
+
+    def _hook(_module, _inp, out):
+        hidden = out[0] if isinstance(out, tuple) else out
+        captured.clear()
+        captured.append(hidden)
+
+    handle = blocks[layer_idx].register_forward_hook(_hook)
+    return captured, handle
+
+
 @torch.no_grad()
 def precache_dataset(
     pipe,
     records: List[Dict[str, Any]],
     cache_dir: Path,
     max_sequence_length: int = 512,
+    image_root: Optional[Path] = None,
 ) -> List[Path]:
     """Pre-encode images via Wan VAE and captions via Qwen3 + T5 tokenizer."""
     cache_dir.mkdir(parents=True, exist_ok=True)
@@ -60,18 +129,20 @@ def precache_dataset(
     torch.cuda.empty_cache()
 
     for idx, rec in enumerate(records, 1):
-        img_path = Path(rec["image_path"])
+        raw_path = Path(rec["image_path"])
+        if not raw_path.exists() and image_root is not None:
+            raw_path = image_root / raw_path.name
         caption = str(rec.get("caption", "")).strip()
-        if not img_path.exists() or not caption:
+        if not raw_path.exists() or not caption:
             continue
 
-        key = hashlib.sha1(f"{img_path}:{caption}".encode("utf-8")).hexdigest()[:16]
+        key = hashlib.sha1(f"{raw_path.name}:{caption}".encode("utf-8")).hexdigest()[:16]
         out_pt = cache_dir / f"{key}.pt"
         if out_pt.exists():
             cached_files.append(out_pt)
             continue
 
-        with Image.open(img_path) as im:
+        with Image.open(raw_path) as im:
             bw, bh = choose_aspect_bucket(im.width, im.height)
             x_0 = encode_image_to_normalized_latent(pipe.vae, im, bw, bh, device=device)
 
@@ -98,32 +169,31 @@ def precache_dataset(
 
         torch.save(
             {
-                "x_0": x_0.squeeze(0).to(torch.bfloat16).cpu(),  # [16, 1, H//8, W//8]
+                "x_0": x_0.squeeze(0).to(torch.bfloat16).cpu(),
                 "width": bw,
                 "height": bh,
-                "qwen_hidden": qwen_hidden.squeeze(0),           # [L_q, 1024]
-                "t5_ids": t5_ids.squeeze(0),                     # [L_t]
+                "qwen_hidden": qwen_hidden.squeeze(0),
+                "t5_ids": t5_ids.squeeze(0),
             },
             out_pt,
         )
         cached_files.append(out_pt)
         if idx % 100 == 0 or idx == len(records):
-            print(f"[Pre-cache] {idx}/{len(records)} cached")
+            print(f"[Pre-cache] {idx}/{len(records)} cached", flush=True)
 
     return cached_files
 
 
-def run_llm_adapter_single(llm_adapter, qwen_hidden: torch.Tensor, t5_ids: torch.Tensor, target_len: int = 512) -> torch.Tensor:
-    """Run AnimaLLMAdapter on a single cached sample and pad/truncate to 512 tokens."""
+def run_llm_adapter_single(
+    llm_adapter, qwen_hidden: torch.Tensor, t5_ids: torch.Tensor, target_len: int = 512
+) -> torch.Tensor:
     adapted = llm_adapter(
         source_hidden_states=qwen_hidden.unsqueeze(0),
         target_input_ids=t5_ids.unsqueeze(0),
-    )  # [1, L, 1024]
+    )
     seq_len = adapted.shape[1]
     if seq_len < target_len:
-        pad = torch.zeros(
-            1, target_len - seq_len, adapted.shape[2], device=adapted.device, dtype=adapted.dtype
-        )
+        pad = torch.zeros(1, target_len - seq_len, adapted.shape[2], device=adapted.device, dtype=adapted.dtype)
         adapted = torch.cat([adapted, pad], dim=1)
     else:
         adapted = adapted[:, :target_len, :]
@@ -131,7 +201,6 @@ def run_llm_adapter_single(llm_adapter, qwen_hidden: torch.Tensor, t5_ids: torch
 
 
 def build_bucketed_batches(cache_files: List[Path], batch_size: int, seed: int) -> List[List[Path]]:
-    """Group cached samples by (width, height) so every batch has uniform latent shape."""
     by_bucket: Dict[Tuple[int, int], List[Path]] = defaultdict(list)
     for f in cache_files:
         meta = torch.load(f, map_location="cpu", weights_only=True)
@@ -150,10 +219,11 @@ def build_bucketed_batches(cache_files: List[Path], batch_size: int, seed: int) 
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Stage 1: Anima-2.9B 40-Layer Harmonization SFT.")
-    parser.add_argument("--manifest", required=True, help="Captioned golden JSONL manifest")
-    parser.add_argument("--out-dir", required=True, help="Checkpoint output directory (e.g. on Google Drive)")
-    parser.add_argument("--cache-dir", required=True, help="Disk cache dir for Wan latents + Qwen3 states")
+    parser = argparse.ArgumentParser(description="Stage 1: Anima-2.9B 40-Layer Harmonization SFT + SPARE.")
+    parser.add_argument("--manifest", required=True)
+    parser.add_argument("--image-root", default=None, help="Fallback dir containing golden WebP files (e.g. HF snapshot)")
+    parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--lora-rank", type=int, default=64)
     parser.add_argument("--lora-alpha", type=int, default=64)
@@ -166,6 +236,10 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=2)
     parser.add_argument("--cfg-drop-prob", type=float, default=0.10)
     parser.add_argument("--shift", type=float, default=3.0)
+    parser.add_argument("--spare-weight", type=float, default=0.05, help="SPARE affinity KL weight (0 disables)")
+    parser.add_argument("--spare-layer", type=int, default=16, help="Mid-depth block index (out of 40) for SPARE")
+    parser.add_argument("--spare-temp", type=float, default=0.10, help="Softmax temperature for SPARE")
+    parser.add_argument("--spare-stop-frac", type=float, default=0.75, help="HASTE-style early-stop fraction for SPARE")
     parser.add_argument("--save-every", type=int, default=250)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -177,13 +251,17 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     records = [json.loads(l) for l in Path(args.manifest).read_text(encoding="utf-8").splitlines() if l.strip()]
-    print(f"Loaded {len(records):,} captioned golden records.")
+    print(f"Loaded {len(records):,} captioned golden 2025-2026 records.")
 
     pipe = load_anima_pipeline(model_id=args.model_id, dtype=torch.bfloat16, device="cpu")
-    cache_files = precache_dataset(pipe, records, Path(args.cache_dir))
+    cache_files = precache_dataset(
+        pipe,
+        records,
+        Path(args.cache_dir),
+        image_root=Path(args.image_root) if args.image_root else None,
+    )
     print(f"Ready with {len(cache_files):,} pre-cached training items.")
 
-    # Free VAE and Qwen3-0.6B from memory completely!
     del pipe.vae
     del pipe.text_encoder
     transformer = pipe.transformer
@@ -200,6 +278,12 @@ def main() -> None:
         alpha=args.lora_alpha,
         use_dora=not args.no_dora,
     )
+
+    spare_captured: List[torch.Tensor] = []
+    spare_handle = None
+    if args.spare_weight > 0.0:
+        spare_captured, spare_handle = register_spare_hook(transformer, args.spare_layer)
+        print(f"SPARE enabled on block {args.spare_layer}/40 (weight={args.spare_weight}, stop_frac={args.spare_stop_frac})")
 
     llm_adapter.to(device=device, dtype=torch.bfloat16)
     param_groups = [{"params": [p for p in transformer.parameters() if p.requires_grad], "lr": args.lr}]
@@ -225,7 +309,8 @@ def main() -> None:
 
     global_step = 0
     micro_step = 0
-    running_loss = 0.0
+    acc_fm = 0.0
+    acc_spare = 0.0
     t_start = time.time()
 
     transformer.train()
@@ -234,7 +319,7 @@ def main() -> None:
 
     for epoch in range(1, args.epochs + 1):
         batches = build_bucketed_batches(cache_files, args.batch_size, seed=args.seed + epoch)
-        print(f"\n=== Stage 1 SFT Harmonization | Epoch {epoch}/{args.epochs} | {len(batches)} micro-batches ===")
+        print(f"\n=== Stage 1 Harmonization SFT + SPARE | Epoch {epoch}/{args.epochs} | {len(batches)} micro-batches ===")
 
         for batch_paths in batches:
             loaded = [torch.load(p, map_location="cpu", weights_only=True) for p in batch_paths]
@@ -242,7 +327,6 @@ def main() -> None:
             bw, bh = int(loaded[0]["width"]), int(loaded[0]["height"])
             bsz = x_0.shape[0]
 
-            # Build conditioning embeddings with 10% unconditional dropout for strong CFG
             cond_list = []
             for item in loaded:
                 if random.random() < args.cfg_drop_prob:
@@ -253,15 +337,18 @@ def main() -> None:
                     cond_list.append(run_llm_adapter_single(llm_adapter, qh, t5))
             prompt_embeds = torch.cat(cond_list, dim=0)
 
-            # Exact Anima CONST Flow-Matching objective:
-            # x_t = (1 - sigma) * x_0 + sigma * eps, velocity target = eps - x_0
             sigma = sample_flow_sigmas(bsz, device=device, shift=args.shift)
             sigma_view = sigma.view(bsz, 1, 1, 1, 1)
             eps = torch.randn_like(x_0)
             x_t = (1.0 - sigma_view) * x_0 + sigma_view * eps
             v_target = eps - x_0
-
             padding_mask = torch.zeros(1, 1, bh, bw, device=device, dtype=torch.bfloat16)
+
+            spare_active = (
+                args.spare_weight > 0.0
+                and (global_step / max(total_optim_steps, 1)) < args.spare_stop_frac
+            )
+            spare_captured.clear()
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 v_pred = transformer(
@@ -271,11 +358,19 @@ def main() -> None:
                     padding_mask=padding_mask,
                     return_dict=False,
                 )[0].float()
-                loss = F.mse_loss(v_pred, v_target)
-                scaled_loss = loss / args.grad_accum
+                fm_loss = F.mse_loss(v_pred, v_target)
 
-            scaled_loss.backward()
-            running_loss += float(loss.item())
+                spare_loss = torch.zeros((), device=device)
+                if spare_active and spare_captured:
+                    spare_loss = compute_spare_loss(
+                        spare_captured[0], x_0, tau=args.spare_temp, max_tokens=256
+                    )
+
+                total_loss = fm_loss + args.spare_weight * spare_loss
+
+            (total_loss / args.grad_accum).backward()
+            acc_fm += float(fm_loss.item())
+            acc_spare += float(spare_loss.item())
             micro_step += 1
 
             if micro_step % args.grad_accum == 0:
@@ -288,13 +383,14 @@ def main() -> None:
                 global_step += 1
 
                 if global_step % 10 == 0:
-                    avg_l = running_loss / (10 * args.grad_accum)
-                    running_loss = 0.0
+                    denom = 10 * args.grad_accum
                     elapsed = (time.time() - t_start) / 60.0
                     print(
-                        f"step {global_step:4d}/{total_optim_steps} | loss={avg_l:.4f} | "
-                        f"lr={scheduler.get_last_lr()[0]:.2e} | elapsed={elapsed:.1f}m"
+                        f"step {global_step:4d}/{total_optim_steps} | fm_loss={acc_fm/denom:.4f} | "
+                        f"spare={acc_spare/denom:.4f} | lr={scheduler.get_last_lr()[0]:.2e} | {elapsed:.1f}m",
+                        flush=True,
                     )
+                    acc_fm = acc_spare = 0.0
 
                 if global_step % args.save_every == 0:
                     ckpt_dir = out_dir / f"step_{global_step:05d}"
@@ -302,18 +398,21 @@ def main() -> None:
                         ckpt_dir,
                         transformer,
                         llm_adapter=None if args.freeze_llm_adapter else llm_adapter,
-                        meta={"stage": "stage1_sft", "step": global_step, "epoch": epoch},
+                        meta={"stage": "stage1_sft_spare", "step": global_step, "epoch": epoch},
                     )
-                    print(f"Saved checkpoint: {ckpt_dir}")
+                    print(f"Saved checkpoint: {ckpt_dir}", flush=True)
+
+    if spare_handle is not None:
+        spare_handle.remove()
 
     final_dir = out_dir / "final"
     save_anima_checkpoint(
         final_dir,
         transformer,
         llm_adapter=None if args.freeze_llm_adapter else llm_adapter,
-        meta={"stage": "stage1_sft", "step": global_step, "epochs": args.epochs},
+        meta={"stage": "stage1_sft_spare", "step": global_step, "epochs": args.epochs},
     )
-    print(f"Stage 1 Harmonization SFT complete! Final checkpoint: {final_dir}")
+    print(f"Stage 1 Harmonization SFT + SPARE complete! Final checkpoint: {final_dir}", flush=True)
 
 
 if __name__ == "__main__":
