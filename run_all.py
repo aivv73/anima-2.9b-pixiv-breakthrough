@@ -135,15 +135,27 @@ def main() -> None:
     # Stage 1: Joint 40-Layer Harmonization SFT + SPARE (Aug 2026) + spacepxl DetVal
     stage1_dir = drive_root / "checkpoints" / "stage1_sft_spare"
     stage1_final = stage1_dir / "final"
-    stage1_step200 = stage1_dir / "step_00200"
     if not (stage1_final / "transformer_lora").exists():
-        if (stage1_step200 / "transformer_lora").exists():
-            # Resume from SPARE-harmonized step_00200 (85.7% blind win-rate vs baseline!)
-            # Turn SPARE off (HASTE early-stop) and finish the exact unseen 2nd half of Epoch 1 (~212 steps, ~75m)
-            skip_micro = 200 * sft_ga
+        # Auto-discover the latest saved step_XXXXX checkpoint (e.g. step_00400, step_00350, step_00200)
+        latest_ckpt = None
+        latest_step = 0
+        if stage1_dir.exists():
+            for cand in sorted(stage1_dir.glob("step_*")):
+                if (cand / "transformer_lora").exists():
+                    try:
+                        st = int(cand.name.split("_", 1)[1])
+                    except ValueError:
+                        continue
+                    if st > latest_step:
+                        latest_step = st
+                        latest_ckpt = cand
+
+        if latest_ckpt is not None:
+            # Resume from latest SPARE-harmonized checkpoint, SPARE=0.0 (HASTE early-stop), pure-FM polish
+            skip_micro = latest_step * sft_ga
             print(
-                f"[Autopilot] Resuming Stage 1 from {stage1_step200} "
-                f"(skip_micro_batches={skip_micro}, pure-FM polish, SPARE=0.0, lr=2.5e-5).",
+                f"[Autopilot] Resuming Stage 1 from {latest_ckpt} (step={latest_step}, "
+                f"skip_micro_batches={skip_micro}, pure-FM polish, SPARE=0.0, lr=2.5e-5, save_every=50).",
                 flush=True,
             )
             run(
@@ -159,7 +171,7 @@ def main() -> None:
                     "--out-dir",
                     str(stage1_dir),
                     "--resume-from",
-                    str(stage1_step200),
+                    str(latest_ckpt),
                     "--skip-micro-batches",
                     str(skip_micro),
                     "--lr",
@@ -179,9 +191,9 @@ def main() -> None:
                     "--val-every",
                     "100",
                     "--save-every",
-                    "200",
+                    "50",
                 ],
-                "Stage 1 (Phase 2): Pure Flow-Matching Polish from step_00200 -> Full Epoch 1",
+                f"Stage 1 (Phase 2): Pure Flow-Matching Polish from step_{latest_step:05d} -> Full Epoch 1",
             )
         else:
             run(
@@ -221,7 +233,7 @@ def main() -> None:
                     "--val-every",
                     "100",
                     "--save-every",
-                    "200",
+                    "50",
                 ],
                 "Stage 1: 40-Layer Harmonization SFT + SPARE (1 Epoch)",
             )
