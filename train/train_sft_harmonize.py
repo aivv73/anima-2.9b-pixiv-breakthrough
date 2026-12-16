@@ -328,7 +328,10 @@ def main() -> None:
     torch.cuda.empty_cache()
 
     transformer.to(device=device, dtype=torch.bfloat16)
-    transformer.enable_gradient_checkpointing()
+    try:
+        transformer.enable_gradient_checkpointing(gradient_checkpointing_kwargs={"use_reentrant": False})
+    except TypeError:
+        transformer.enable_gradient_checkpointing()
     transformer = attach_40layer_dora(
         transformer,
         rank=args.lora_rank,
@@ -415,7 +418,7 @@ def main() -> None:
 
             with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 v_pred = transformer(
-                    hidden_states=x_t.to(torch.bfloat16),
+                    hidden_states=x_t.to(torch.bfloat16).requires_grad_(True),
                     timestep=sigma.to(torch.bfloat16),
                     encoder_hidden_states=prompt_embeds,
                     padding_mask=padding_mask,
