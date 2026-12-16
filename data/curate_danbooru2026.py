@@ -352,7 +352,7 @@ def main() -> None:
     import httpx
 
     dl_client = httpx.Client(
-        http2=True,
+        http2=False,
         follow_redirects=True,
         timeout=30.0,
         limits=httpx.Limits(max_connections=128, max_keepalive_connections=64),

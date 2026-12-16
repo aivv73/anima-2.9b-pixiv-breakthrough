@@ -295,7 +295,7 @@ class DecisionRewardEngine:
             import httpx  # type: ignore
 
             self._http_client = httpx.Client(
-                http2=True,
+                http2=False,
                 timeout=timeout,
                 limits=httpx.Limits(max_connections=128, max_keepalive_connections=64),
                 headers={"x-goog-api-key": self.api_key, "Content-Type": "application/json"},
