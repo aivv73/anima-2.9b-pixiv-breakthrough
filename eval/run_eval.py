@@ -40,6 +40,7 @@ def generate_benchmark_images(
     steps: int,
     guidance_scale: float,
     negative_prompt: str,
+    batch_size: int = 4,
     skip_existing: bool = True,
 ) -> Dict[str, Path]:
     import torch
@@ -49,25 +50,38 @@ def generate_benchmark_images(
     pipe = load_anima_pipeline(model_id=model_id, lora_path=lora_path, dtype=torch.bfloat16)
 
     paths: Dict[str, Path] = {}
-    for idx, item in enumerate(prompts, 1):
+    pending_by_size: Dict[tuple[int, int], List[Dict[str, Any]]] = defaultdict(list)
+    for item in prompts:
         img_path = out_dir / f"{item['id']}.png"
         paths[item["id"]] = img_path
         if skip_existing and img_path.exists():
             continue
+        pending_by_size[(int(item["width"]), int(item["height"]))].append(item)
 
-        gen = torch.Generator(device="cuda").manual_seed(int(item["seed"]))
-        t0 = time.time()
-        out = pipe(
-            prompt=item["prompt"],
-            negative_prompt=negative_prompt,
-            width=int(item["width"]),
-            height=int(item["height"]),
-            num_inference_steps=steps,
-            guidance_scale=guidance_scale,
-            generator=gen,
-        )
-        out.images[0].save(img_path)
-        print(f"[{idx}/{len(prompts)}] Generated {item['id']} ({item['width']}x{item['height']}) in {time.time()-t0:.1f}s")
+    done_count = len(prompts) - sum(len(v) for v in pending_by_size.values())
+    for (w, h), bucket in pending_by_size.items():
+        for start in range(0, len(bucket), batch_size):
+            chunk = bucket[start : start + batch_size]
+            gens = [torch.Generator(device="cuda").manual_seed(int(it["seed"])) for it in chunk]
+            t0 = time.time()
+            out = pipe(
+                prompt=[it["prompt"] for it in chunk],
+                negative_prompt=[negative_prompt] * len(chunk),
+                width=w,
+                height=h,
+                num_inference_steps=steps,
+                guidance_scale=guidance_scale,
+                generator=gens,
+            )
+            for it, img in zip(chunk, out.images):
+                img.save(out_dir / f"{it['id']}.png")
+            done_count += len(chunk)
+            ids_str = ",".join(it["id"] for it in chunk)
+            print(
+                f"[{done_count}/{len(prompts)}] Generated batch ({ids_str}) {w}x{h} "
+                f"in {time.time()-t0:.1f}s ({(time.time()-t0)/len(chunk):.1f}s/img)",
+                flush=True,
+            )
 
     return paths
 
@@ -137,6 +151,7 @@ def main() -> None:
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--lora-path", default=None, help="Optional LoRA/DoRA adapter dir or safetensors")
     parser.add_argument("--steps", type=int, default=28)
+    parser.add_argument("--batch-size", type=int, default=4, help="GPU batch size for eval generation (4-6 on A100/H100)")
     parser.add_argument("--guidance-scale", type=float, default=4.5)
     parser.add_argument("--negative-prompt", default=DEFAULT_NEGATIVE)
     parser.add_argument("--baseline-dir", default=None, help="Optional baseline run dir for blind pairwise eval")
@@ -161,6 +176,7 @@ def main() -> None:
             steps=args.steps,
             guidance_scale=args.guidance_scale,
             negative_prompt=args.negative_prompt,
+            batch_size=args.batch_size,
         )
 
     engine = DecisionRewardEngine(

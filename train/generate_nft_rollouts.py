@@ -103,6 +103,7 @@ def main() -> None:
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--prev-ckpt", default=None, help="Previous checkpoint (Stage 1 SFT or prior NFT iter)")
     parser.add_argument("--k-rollouts", type=int, default=6)
+    parser.add_argument("--batch-size", type=int, default=6, help="GPU batch size per rollout step (6 generates all K=6 in 1 pass!)")
     parser.add_argument("--steps", type=int, default=26)
     parser.add_argument("--c2f-explore", action="store_true", help="Enable C2F-GRPO (arXiv:2612.17983) coarse-to-fine exploration")
     parser.add_argument("--c2f-min-adherence", type=float, default=0.72, help="Gate 2: min coarse-prompt adherence for fine rollouts")
@@ -161,26 +162,30 @@ def main() -> None:
             if n_fine > 0:
                 gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key)
 
-            rollout_paths: List[Path] = []
+            rollout_paths: List[Path] = [p_dir / f"k{k}.png" for k in range(args.k_rollouts)]
+            missing_ks = [k for k, rp in enumerate(rollout_paths) if not rp.exists()]
             t0 = time.time()
-            for k in range(args.k_rollouts):
-                rp = p_dir / f"k{k}.png"
-                rollout_paths.append(rp)
-                if rp.exists():
-                    continue
-                seed = abs(hash((pid, k, args.prev_ckpt or "base"))) % (2**31 - 1)
-                gen = torch.Generator(device="cuda").manual_seed(seed)
-                cfg = cfg_schedule[k % len(cfg_schedule)]
+            # Generate missing rollouts in parallel GPU batches (up to K=6 in 1 forward pass!)
+            for b_start in range(0, len(missing_ks), args.batch_size):
+                b_ks = missing_ks[b_start : b_start + args.batch_size]
+                gens = [
+                    torch.Generator(device="cuda").manual_seed(
+                        abs(hash((pid, k, args.prev_ckpt or "base"))) % (2**31 - 1)
+                    )
+                    for k in b_ks
+                ]
+                cfg = cfg_schedule[(idx + b_start) % len(cfg_schedule)]
                 out = pipe(
-                    prompt=gen_prompts[k],
-                    negative_prompt=DEFAULT_NEGATIVE,
+                    prompt=[gen_prompts[k] for k in b_ks],
+                    negative_prompt=[DEFAULT_NEGATIVE] * len(b_ks),
                     width=w,
                     height=h,
                     num_inference_steps=args.steps,
                     guidance_scale=cfg,
-                    generator=gen,
+                    generator=gens,
                 )
-                out.images[0].save(rp)
+                for k, img in zip(b_ks, out.images):
+                    img.save(rollout_paths[k])
 
             # Evaluate ALL K rollouts strictly against the ORIGINAL coarse_prompt!
             scores = reward_engine.score_batch(
