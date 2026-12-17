@@ -14,6 +14,7 @@ C2F-DiffusionNFT breakthrough:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -99,6 +100,22 @@ def normalize_group_nft_rewards(
     return out
 
 
+V2_POSITIVE_WEIGHTS: Dict[str, float] = {
+    "pixiv_2d_aesthetic": 0.20,
+    "face_eyes_craft": 0.24,
+    "hands_anatomy": 0.24,
+    "composition_lighting": 0.22,
+    "prompt_adherence": 0.10,
+}
+
+V2_PENALTY_WEIGHTS: Dict[str, float] = {
+    "is_25d_or_3d_plastic": 0.45,
+    "has_anatomy_or_hand_defect": 0.40,
+    "has_face_defect": 0.28,
+    "has_artifacts_or_text": 0.30,
+}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Generate C2F-DiffusionNFT rollouts with Gemini Decision-2 continuous rewards."
@@ -106,7 +123,11 @@ def main() -> None:
     parser.add_argument("--prompts", required=True, help="JSON list of diverse Pixiv 2D prompts")
     parser.add_argument("--out-dir", required=True, help="Output dir for rollouts & nft_rollouts.jsonl")
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
+    parser.add_argument("--comfy-ckpt", default=None, help="Optional base ComfyUI/Forge-Neo single-file .safetensors checkpoint")
+    parser.add_argument("--llm-adapter-pt", default=None, help="Optional explicit llm_adapter .pt/.safetensors override")
     parser.add_argument("--prev-ckpt", default=None, help="Previous checkpoint (Stage 1 SFT or prior NFT iter)")
+    parser.add_argument("--cache-db", default="/tmp/nft_decision_cache.sqlite", help="Local SQLite cache (avoid Google Drive FUSE WAL deadlocks)")
+    parser.add_argument("--reward-profile", choices=("v1", "v2"), default="v1", help="Decision-2 reward weights (v2 boosts Comp/Light, Face, Hands, Artf/Anat penalties)")
     parser.add_argument("--k-rollouts", type=int, default=6)
     parser.add_argument("--batch-size", type=int, default=6, help="GPU batch size per rollout step (6 generates all K=6 in 1 pass!)")
     parser.add_argument("--steps", type=int, default=26)
@@ -137,11 +158,21 @@ def main() -> None:
 
     pipe = load_anima_pipeline(
         model_id=args.model_id,
+        comfy_ckpt=args.comfy_ckpt,
+        llm_adapter_pt=args.llm_adapter_pt,
         lora_path=args.prev_ckpt,
         merge_lora=bool(args.prev_ckpt),
         dtype=torch.bfloat16,
     )
-    reward_engine = DecisionRewardEngine(cache_path=out_dir / "nft_decision_cache.sqlite")
+    if args.reward_profile == "v2":
+        print(f"[Reward] Using v2 profile: pos={V2_POSITIVE_WEIGHTS} pen={V2_PENALTY_WEIGHTS}", flush=True)
+        reward_engine = DecisionRewardEngine(
+            cache_path=Path(args.cache_db),
+            positive_weights=V2_POSITIVE_WEIGHTS,
+            penalty_weights=V2_PENALTY_WEIGHTS,
+        )
+    else:
+        reward_engine = DecisionRewardEngine(cache_path=Path(args.cache_db))
     div_engine = MultimodalDiversityEngine() if args.use_diversity else None
 
     cfg_schedule = [4.0, 4.5, 5.0, 3.8, 4.4, 4.8]
@@ -175,7 +206,8 @@ def main() -> None:
                 b_ks = missing_ks[b_start : b_start + args.batch_size]
                 gens = [
                     torch.Generator(device="cuda").manual_seed(
-                        abs(hash((pid, k, args.prev_ckpt or "base"))) % (2**31 - 1)
+                        int(hashlib.sha1(f"{pid}:{k}:{args.prev_ckpt or 'base'}".encode("utf-8")).hexdigest()[:8], 16)
+                        % (2**31 - 1)
                     )
                     for k in b_ks
                 ]

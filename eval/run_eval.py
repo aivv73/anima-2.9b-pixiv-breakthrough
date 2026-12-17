@@ -98,6 +98,7 @@ def generate_benchmark_images(
     skip_existing: bool = True,
     keep_base_llm_adapter: bool = False,
     comfy_ckpt: Optional[str] = None,
+    llm_adapter_pt: Optional[str] = None,
 ) -> Dict[str, Path]:
     import torch
     from train.common_anima import load_anima_pipeline
@@ -111,6 +112,7 @@ def generate_benchmark_images(
         model_id=model_id,
         lora_path=lora_path,
         comfy_ckpt=comfy_ckpt,
+        llm_adapter_pt=llm_adapter_pt,
         keep_base_llm_adapter=keep_base_llm_adapter,
         dtype=torch.bfloat16,
     )
@@ -190,6 +192,7 @@ def main() -> None:
     parser.add_argument("--run-name", default="anima-2.9b-run")
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument("--comfy-ckpt", default=None, help="Optional ComfyUI/Forge-Neo single-file .safetensors checkpoint")
+    parser.add_argument("--llm-adapter-pt", default=None, help="Optional explicit llm_adapter .pt/.safetensors override")
     parser.add_argument("--lora-path", default=None, help="Optional LoRA/DoRA adapter dir or safetensors")
     parser.add_argument("--keep-base-llm-adapter", action="store_true", help="Keep base Anima llm_adapter (for character/artist A/B testing)")
     parser.add_argument("--steps", type=int, default=28)
@@ -221,6 +224,7 @@ def main() -> None:
             batch_size=args.batch_size,
             keep_base_llm_adapter=args.keep_base_llm_adapter,
             comfy_ckpt=args.comfy_ckpt,
+            llm_adapter_pt=args.llm_adapter_pt,
         )
 
     engine = DecisionRewardEngine(

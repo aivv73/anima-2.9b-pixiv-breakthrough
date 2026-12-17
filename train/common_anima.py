@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -22,10 +23,22 @@ ASPECT_BUCKETS: List[Tuple[int, int]] = [
 ]
 
 
-def choose_aspect_bucket(width: int, height: int) -> Tuple[int, int]:
-    """Select the closest 1024px-area bucket divisible by 16."""
+ASPECT_BUCKETS_HIRES: List[Tuple[int, int]] = [
+    (960, 1536),
+    (1024, 1536),
+    (1088, 1408),
+    (1280, 1280),
+    (1408, 1088),
+    (1536, 1024),
+    (1536, 960),
+]
+
+
+def choose_aspect_bucket(width: int, height: int, hires: bool = False) -> Tuple[int, int]:
+    """Select the closest 1024px-area (or 1280px-area if `hires=True`) bucket divisible by 16."""
     ar = width / max(height, 1)
-    return min(ASPECT_BUCKETS, key=lambda b: abs((b[0] / b[1]) - ar))
+    buckets = ASPECT_BUCKETS_HIRES if hires else ASPECT_BUCKETS
+    return min(buckets, key=lambda b: abs((b[0] / b[1]) - ar))
 
 
 def resize_and_center_crop(img: Image.Image, target_w: int, target_h: int) -> Image.Image:
@@ -89,8 +102,13 @@ def attach_40layer_dora(
     alpha: int = 64,
     use_dora: bool = True,
     dropout: float = 0.0,
+    attn_rank: Optional[int] = None,
 ):
-    """Attach PEFT LoRA/DoRA across ALL 40 CosmosTransformer3DModel blocks (attention + FFN)."""
+    """Attach PEFT LoRA/DoRA across ALL 40 CosmosTransformer3DModel blocks (attention + FFN).
+
+    When `attn_rank` is specified and differs from `rank`, attention projections (`to_q/k/v/out.0`)
+    use `attn_rank` (with proportionally scaled alpha) while MLP projections (`ff.net.*`) keep `rank`.
+    """
     from peft import LoraConfig, get_peft_model
 
     target_modules = [
@@ -101,6 +119,26 @@ def attach_40layer_dora(
         "ff.net.0.proj",
         "ff.net.2",
     ]
+    kwargs = {}
+    if attn_rank is not None and attn_rank != rank:
+        attn_alpha = max(1, int(round(alpha * attn_rank / max(rank, 1))))
+        kwargs["rank_pattern"] = {
+            "to_q": attn_rank,
+            "to_k": attn_rank,
+            "to_v": attn_rank,
+            r"to_out\.0": attn_rank,
+        }
+        kwargs["alpha_pattern"] = {
+            "to_q": attn_alpha,
+            "to_k": attn_alpha,
+            "to_v": attn_alpha,
+            r"to_out\.0": attn_alpha,
+        }
+        print(
+            f"[LoRA] Split rank enabled: MLP r={rank} (alpha={alpha}), "
+            f"Attention r={attn_rank} (alpha={attn_alpha})",
+            flush=True,
+        )
     cfg = LoraConfig(
         r=rank,
         lora_alpha=alpha,
@@ -108,16 +146,81 @@ def attach_40layer_dora(
         use_dora=use_dora,
         target_modules=target_modules,
         init_lora_weights="gaussian",
+        **kwargs,
     )
     peft_model = get_peft_model(transformer, cfg)
     peft_model.print_trainable_parameters()
+    if attn_rank is not None and attn_rank != rank:
+        seen: Dict[str, set] = {}
+        for name, p in peft_model.named_parameters():
+            if "lora_A" in name and p.ndim == 2:
+                suffix = next((m for m in target_modules if f".{m}." in name), "other")
+                seen.setdefault(suffix, set()).add(int(p.shape[0]))
+        print(f"[LoRA] Verified actual lora_A ranks by module: { {k: sorted(v) for k, v in sorted(seen.items())} }", flush=True)
     return peft_model
+
+
+_BLOCK_IDX_RE = re.compile(r"transformer_blocks\.(\d+)\.")
+_ATTN_TOKENS = (".to_q.", ".to_k.", ".to_v.", ".to_out.0.")
+
+
+def build_layerwise_param_groups(
+    transformer: nn.Module,
+    base_lr: float,
+    attn_lr_mult: float = 1.0,
+    early_lr_mult: float = 1.0,
+    early_blocks: int = 13,
+) -> List[Dict]:
+    """Split trainable transformer params into AdamW groups with optional attention & early-block LR scaling."""
+    if attn_lr_mult == 1.0 and early_lr_mult == 1.0:
+        return [{"params": [p for p in transformer.parameters() if p.requires_grad], "lr": base_lr}]
+
+    buckets: Dict[Tuple[bool, bool], List[nn.Parameter]] = {}
+    for name, p in transformer.named_parameters():
+        if not p.requires_grad:
+            continue
+        is_attn = any(tok in name for tok in _ATTN_TOKENS)
+        m = _BLOCK_IDX_RE.search(name)
+        is_early = bool(m and int(m.group(1)) < early_blocks)
+        buckets.setdefault((is_attn, is_early), []).append(p)
+
+    groups: List[Dict] = []
+    for (is_attn, is_early), params in sorted(buckets.items()):
+        mult = (attn_lr_mult if is_attn else 1.0) * (early_lr_mult if is_early else 1.0)
+        lr = base_lr * mult
+        label = f"{'attn' if is_attn else 'mlp'}_{f'early0-{early_blocks-1}' if is_early else 'midlate'}"
+        n_el = sum(p.numel() for p in params)
+        print(f"[Optim] group={label:16s} | tensors={len(params):4d} | params={n_el/1e6:6.2f}M | lr={lr:.3e} ({mult:.2f}x)", flush=True)
+        groups.append({"params": params, "lr": lr})
+    return groups
+
+
+def load_llm_adapter_pt(llm_adapter: nn.Module, path: str | Path, dtype: torch.dtype = torch.bfloat16) -> int:
+    """Load an `llm_adapter` state_dict `.pt` (or `.safetensors`), stripping `net.llm_adapter.` if present."""
+    p = Path(path)
+    if p.suffix == ".safetensors":
+        from safetensors.torch import load_file
+        raw = load_file(str(p), device="cpu")
+    else:
+        raw = torch.load(p, map_location="cpu", weights_only=True)
+    cleaned: Dict[str, torch.Tensor] = {}
+    for k, v in raw.items():
+        dk = k
+        for pref in ("model.diffusion_model.llm_adapter.", "diffusion_model.llm_adapter.", "net.llm_adapter.", "llm_adapter."):
+            if dk.startswith(pref):
+                dk = dk[len(pref) :]
+                break
+        cleaned[dk] = v.to(dtype=dtype) if v.dtype != dtype else v
+    llm_adapter.load_state_dict(cleaned, strict=True)
+    print(f"Loaded explicit llm_adapter override ({len(cleaned)} tensors) from {p}", flush=True)
+    return len(cleaned)
 
 
 def load_anima_pipeline(
     model_id: str = "CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers",
     lora_path: Optional[str] = None,
     comfy_ckpt: Optional[str] = None,
+    llm_adapter_pt: Optional[str] = None,
     merge_lora: bool = False,
     keep_base_llm_adapter: bool = False,
     dtype: torch.dtype = torch.bfloat16,
@@ -190,6 +293,9 @@ def load_anima_pipeline(
         elif keep_base_llm_adapter and llm_adapter_ckpt.exists():
             print("Keeping original frozen base Anima-2.9B llm_adapter (--keep-base-llm-adapter).")
 
+    if llm_adapter_pt:
+        load_llm_adapter_pt(pipe.llm_adapter, llm_adapter_pt, dtype=dtype)
+
     pipe.to(device)
     return pipe
 
@@ -216,15 +322,26 @@ def export_merged_diffusers_and_safetensors(
     stage_checkpoints: List[str],
     export_dir: Path,
     dtype: torch.dtype = torch.bfloat16,
+    comfy_ckpt: Optional[str] = None,
+    llm_adapter_pt: Optional[str] = None,
+    out_filename: str = "Anima-Gem-2.9B-v1.safetensors",
+    ref_schema_json: Optional[Path] = None,
 ) -> None:
     """Merge sequential Stage 1 + Stage 2 adapters into full Anima-2.9B weights and save."""
+    import json
     import shutil
     from huggingface_hub import snapshot_download
     from peft import PeftModel
     from safetensors.torch import save_file
 
     src_dir = Path(model_id) if Path(model_id).exists() else Path(snapshot_download(repo_id=model_id))
-    pipe = load_anima_pipeline(model_id=str(src_dir), dtype=dtype, device="cpu")
+    pipe = load_anima_pipeline(
+        model_id=str(src_dir),
+        comfy_ckpt=comfy_ckpt,
+        llm_adapter_pt=llm_adapter_pt,
+        dtype=dtype,
+        device="cpu",
+    )
     for ckpt in stage_checkpoints:
         lp = Path(ckpt)
         adapter_dir = lp / "transformer_lora" if (lp / "transformer_lora").exists() else lp
@@ -232,8 +349,8 @@ def export_merged_diffusers_and_safetensors(
         pipe.transformer = PeftModel.from_pretrained(pipe.transformer, str(adapter_dir))
         pipe.transformer = pipe.transformer.merge_and_unload()
         llm_ckpt = lp / "llm_adapter.pt"
-        if llm_ckpt.exists():
-            pipe.llm_adapter.load_state_dict(torch.load(llm_ckpt, map_location="cpu", weights_only=True))
+        if llm_ckpt.exists() and not llm_adapter_pt:
+            load_llm_adapter_pt(pipe.llm_adapter, llm_ckpt, dtype=dtype)
 
     export_dir.mkdir(parents=True, exist_ok=True)
     merged_dir = export_dir / "diffusers_merged"
@@ -253,5 +370,19 @@ def export_merged_diffusers_and_safetensors(
         pipe.llm_adapter.state_dict(),
         dtype=torch.bfloat16,
     )
-    save_file(comfy_sd, str(export_dir / "Anima-Gem-2.9B-v1.safetensors"), metadata={"format": "pt"})
-    print(f"Exported merged Diffusers pipeline & ComfyUI 928-key Anima-Gem-2.9B-v1.safetensors to {export_dir}")
+    if ref_schema_json is None:
+        default_ref = Path(__file__).resolve().parents[1] / "release_v1" / "ref_keys_928.json"
+        if default_ref.exists():
+            ref_schema_json = default_ref
+    if ref_schema_json is not None and ref_schema_json.exists():
+        ref = json.loads(ref_schema_json.read_text(encoding="utf-8"))
+        got = {k: ["BF16", list(v.shape)] for k, v in comfy_sd.items()}
+        if got != ref:
+            raise AssertionError(
+                f"Exported checkpoint schema mismatch vs {ref_schema_json}: "
+                f"missing={len(set(ref)-set(got))}, extra={len(set(got)-set(ref))}"
+            )
+        print(f"Verified all {len(ref)} keys, shapes, and BF16 dtypes against {ref_schema_json}", flush=True)
+    out_st = export_dir / out_filename
+    save_file(comfy_sd, str(out_st), metadata={"format": "pt"})
+    print(f"Exported merged Diffusers pipeline & ComfyUI 928-key {out_filename} ({out_st.stat().st_size:,} bytes) to {export_dir}")

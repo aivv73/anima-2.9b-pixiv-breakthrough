@@ -33,9 +33,11 @@ if str(ROOT) not in sys.path:
 
 from train.common_anima import (
     attach_40layer_dora,
+    build_layerwise_param_groups,
     choose_aspect_bucket,
     encode_image_to_normalized_latent,
     load_anima_pipeline,
+    load_llm_adapter_pt,
     sample_flow_sigmas,
     save_anima_checkpoint,
 )
@@ -110,6 +112,22 @@ def register_spare_hook(transformer, layer_idx: int) -> Tuple[List[torch.Tensor]
     return captured, handle
 
 
+def _apply_caption_dropout(caption: str, rng: random.Random, nl_only_prob: float, tag_only_prob: float) -> str:
+    if (nl_only_prob <= 0.0 and tag_only_prob <= 0.0) or ". " not in caption:
+        return caption
+    tags_part, nl_part = caption.split(". ", 1)
+    tags_part = tags_part.strip()
+    nl_part = nl_part.strip()
+    if len(nl_part) < 40 or len(tags_part) < 10:
+        return caption
+    u = rng.random()
+    if u < nl_only_prob:
+        return nl_part
+    if u < nl_only_prob + tag_only_prob:
+        return tags_part
+    return caption
+
+
 @torch.no_grad()
 def precache_dataset(
     pipe,
@@ -117,11 +135,24 @@ def precache_dataset(
     cache_dir: Path,
     max_sequence_length: int = 512,
     image_root: Optional[Path] = None,
-) -> List[Path]:
-    """Pre-encode images via Wan VAE and captions via Qwen3 + T5 tokenizer."""
+    hires_frac: float = 0.0,
+    nl_only_prob: float = 0.0,
+    tag_only_prob: float = 0.0,
+    val_ids: Optional[set] = None,
+    seed: int = 42,
+) -> List[Tuple[Path, bool]]:
+    """Pre-encode images via Wan VAE and captions via Qwen3 + T5 tokenizer.
+
+    Returns list of `(pt_path, is_val)` pairs. Validation items keep full hybrid captions and 1024px buckets.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda")
-    cached_files: List[Path] = []
+    cached_files: List[Tuple[Path, bool]] = []
+    val_ids = val_ids or set()
+    rng = random.Random(seed)
+    n_hires = 0
+    n_nl = 0
+    n_tag = 0
 
     pipe.vae.to(device)
     pipe.text_encoder.to(device)
@@ -132,18 +163,37 @@ def precache_dataset(
         raw_path = Path(rec["image_path"])
         if not raw_path.exists() and image_root is not None:
             raw_path = image_root / raw_path.name
-        caption = str(rec.get("caption", "")).strip()
-        if not raw_path.exists() or not caption:
+        raw_caption = str(rec.get("caption", "")).strip()
+        if not raw_path.exists() or not raw_caption:
             continue
 
-        key = hashlib.sha1(f"{raw_path.name}:{caption}".encode("utf-8")).hexdigest()[:16]
-        out_pt = cache_dir / f"{key}.pt"
-        if out_pt.exists():
-            cached_files.append(out_pt)
-            continue
+        rid = str(rec.get("id", raw_path.name))
+        is_val = rid in val_ids
+        if is_val:
+            caption = raw_caption
+            want_hires = False
+        else:
+            caption = _apply_caption_dropout(raw_caption, rng, nl_only_prob, tag_only_prob)
+            if caption != raw_caption:
+                if ". " not in raw_caption or caption == raw_caption.split(". ", 1)[1].strip():
+                    n_nl += 1
+                else:
+                    n_tag += 1
+            want_hires = hires_frac > 0.0 and rng.random() < hires_frac
 
         with Image.open(raw_path) as im:
-            bw, bh = choose_aspect_bucket(im.width, im.height)
+            use_hires = want_hires and max(im.width, im.height) >= 1350
+            bw, bh = choose_aspect_bucket(im.width, im.height, hires=use_hires)
+            if use_hires:
+                n_hires += 1
+
+            key_str = f"{raw_path.name}:{caption}:{bw}x{bh}" if (hires_frac > 0.0) else f"{raw_path.name}:{caption}"
+            key = hashlib.sha1(key_str.encode("utf-8")).hexdigest()[:16]
+            out_pt = cache_dir / f"{key}.pt"
+            if out_pt.exists():
+                cached_files.append((out_pt, is_val))
+                continue
+
             x_0 = encode_image_to_normalized_latent(pipe.vae, im, bw, bh, device=device)
 
         qwen_in = pipe.tokenizer(
@@ -177,10 +227,15 @@ def precache_dataset(
             },
             out_pt,
         )
-        cached_files.append(out_pt)
+        cached_files.append((out_pt, is_val))
         if idx % 100 == 0 or idx == len(records):
             print(f"[Pre-cache] {idx}/{len(records)} cached", flush=True)
 
+    if hires_frac > 0.0 or nl_only_prob > 0.0 or tag_only_prob > 0.0:
+        print(
+            f"[Pre-cache] Augmentations applied (train only): hires={n_hires}, nl_only={n_nl}, tag_only={n_tag}",
+            flush=True,
+        )
     return cached_files
 
 
@@ -200,7 +255,12 @@ def run_llm_adapter_single(
     return adapted
 
 
-def build_bucketed_batches(cache_files: List[Path], batch_size: int, seed: int) -> List[List[Path]]:
+def build_bucketed_batches(
+    cache_files: List[Path],
+    batch_size: int,
+    seed: int,
+    hires_batch_size: Optional[int] = None,
+) -> List[List[Path]]:
     by_bucket: Dict[Tuple[int, int], List[Path]] = defaultdict(list)
     for f in cache_files:
         meta = torch.load(f, map_location="cpu", weights_only=True)
@@ -208,14 +268,44 @@ def build_bucketed_batches(cache_files: List[Path], batch_size: int, seed: int) 
 
     rng = random.Random(seed)
     batches: List[List[Path]] = []
-    for bucket_files in by_bucket.values():
+    hb = hires_batch_size if hires_batch_size is not None else max(1, batch_size // 2)
+    for (bw, bh), bucket_files in by_bucket.items():
         rng.shuffle(bucket_files)
-        for i in range(0, len(bucket_files), batch_size):
-            chunk = bucket_files[i : i + batch_size]
-            if len(chunk) == batch_size:
+        eff_bs = hb if (bw * bh > 1024 * 1024) else batch_size
+        for i in range(0, len(bucket_files), eff_bs):
+            chunk = bucket_files[i : i + eff_bs]
+            if len(chunk) == eff_bs:
                 batches.append(chunk)
     rng.shuffle(batches)
     return batches
+
+
+def build_border_weight_map(
+    h_l: int,
+    w_l: int,
+    border_weight: float,
+    margin_frac: float = 0.04,
+    device: torch.device = torch.device("cpu"),
+) -> torch.Tensor:
+    """Down-weight outer border & corner latent pixels to suppress residual frames/signatures."""
+    mask = torch.ones((1, 1, 1, h_l, w_l), dtype=torch.float32, device=device)
+    if border_weight >= 1.0:
+        return mask
+    mh = max(1, int(round(h_l * margin_frac)))
+    mw = max(1, int(round(w_l * margin_frac)))
+    mask[:, :, :, :mh, :] = border_weight
+    mask[:, :, :, -mh:, :] = border_weight
+    mask[:, :, :, :, :mw] = border_weight
+    mask[:, :, :, :, -mw:] = border_weight
+    # Extra down-weight on the 4 signature corners (8% x 8%)
+    ch = max(2, int(round(h_l * 0.08)))
+    cw = max(2, int(round(w_l * 0.08)))
+    corner_w = border_weight * 0.5
+    mask[:, :, :, :ch, :cw] = torch.minimum(mask[:, :, :, :ch, :cw], torch.tensor(corner_w, device=device))
+    mask[:, :, :, :ch, -cw:] = torch.minimum(mask[:, :, :, :ch, -cw:], torch.tensor(corner_w, device=device))
+    mask[:, :, :, -ch:, :cw] = torch.minimum(mask[:, :, :, -ch:, :cw], torch.tensor(corner_w, device=device))
+    mask[:, :, :, -ch:, -cw:] = torch.minimum(mask[:, :, :, -ch:, -cw:], torch.tensor(corner_w, device=device))
+    return mask / mask.mean()
 
 
 @torch.no_grad()
@@ -274,17 +364,29 @@ def main() -> None:
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
+    parser.add_argument("--comfy-ckpt", default=None, help="Optional base ComfyUI/Forge-Neo single-file .safetensors checkpoint")
+    parser.add_argument("--llm-adapter-pt", default=None, help="Optional explicit llm_adapter .pt/.safetensors override (e.g. la2b_0.75_adapter.pt)")
     parser.add_argument("--lora-rank", type=int, default=64)
+    parser.add_argument("--attn-rank", type=int, default=None, help="Optional lower LoRA rank for attention (to_q/k/v/out.0); MLP keeps --lora-rank")
     parser.add_argument("--lora-alpha", type=int, default=64)
     parser.add_argument("--no-dora", action="store_true")
     parser.add_argument("--freeze-llm-adapter", action="store_true")
     parser.add_argument("--lr", type=float, default=5e-5, help="5e-5 recommended for large curated Anima datasets")
+    parser.add_argument("--attn-lr-mult", type=float, default=1.0, help="LR multiplier for attention layers (e.g. 0.35 to protect @artist)")
+    parser.add_argument("--early-lr-mult", type=float, default=1.0, help="LR multiplier for early blocks 0..early_blocks-1 (e.g. 1.3)")
+    parser.add_argument("--early-blocks", type=int, default=13)
     parser.add_argument("--llm-adapter-lr", type=float, default=1e-5)
     parser.add_argument("--val-size", type=int, default=64, help="Held-out samples for spacepxl deterministic val loss")
     parser.add_argument("--val-every", type=int, default=100, help="Evaluate deterministic val loss every N optim steps")
     parser.add_argument("--batch-size", type=int, default=4)
+    parser.add_argument("--hires-batch-size", type=int, default=None, help="Optional micro-batch size for >1MP buckets (default batch_size//2)")
     parser.add_argument("--grad-accum", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=2)
+    parser.add_argument("--max-steps", type=int, default=0, help="Optional hard cap on optimizer steps (0 = full epochs)")
+    parser.add_argument("--hires-frac", type=float, default=0.0, help="Fraction of >=1350px train images encoded in 1280px-area buckets")
+    parser.add_argument("--nl-only-prob", type=float, default=0.0, help="Prob of keeping only NL suffix (after '. ') for hybrid train captions")
+    parser.add_argument("--tag-only-prob", type=float, default=0.0, help="Prob of keeping only tag prefix (before '. ') for hybrid train captions")
+    parser.add_argument("--border-mask-weight", type=float, default=1.0, help="Down-weight outer 4%% latent border & 8%% corners in FM MSE (1.0 disables)")
     parser.add_argument("--cfg-drop-prob", type=float, default=0.10)
     parser.add_argument("--shift", type=float, default=3.0)
     parser.add_argument("--spare-weight", type=float, default=0.05, help="SPARE affinity KL weight (0 disables)")
@@ -306,20 +408,35 @@ def main() -> None:
     records = [json.loads(l) for l in Path(args.manifest).read_text(encoding="utf-8").splitlines() if l.strip()]
     print(f"Loaded {len(records):,} captioned golden 2025-2026 records.")
 
-    pipe = load_anima_pipeline(model_id=args.model_id, dtype=torch.bfloat16, device="cpu")
-    cache_files = precache_dataset(
+    # Choose deterministic held-out val IDs BEFORE caching so val stays pure hybrid @ 1024px
+    rec_ids = [str(r.get("id", Path(r["image_path"]).name)) for r in records]
+    rng_split = random.Random(args.seed)
+    shuffled_ids = list(rec_ids)
+    rng_split.shuffle(shuffled_ids)
+    val_n = min(args.val_size, max(0, len(shuffled_ids) // 10))
+    val_ids = set(shuffled_ids[:val_n])
+
+    pipe = load_anima_pipeline(
+        model_id=args.model_id,
+        comfy_ckpt=args.comfy_ckpt,
+        llm_adapter_pt=args.llm_adapter_pt,
+        dtype=torch.bfloat16,
+        device="cpu",
+    )
+    tagged_files = precache_dataset(
         pipe,
         records,
         Path(args.cache_dir),
         image_root=Path(args.image_root) if args.image_root else None,
+        hires_frac=args.hires_frac,
+        nl_only_prob=args.nl_only_prob,
+        tag_only_prob=args.tag_only_prob,
+        val_ids=val_ids,
+        seed=args.seed,
     )
-    print(f"Ready with {len(cache_files):,} pre-cached training items.")
-    rng_split = random.Random(args.seed)
-    rng_split.shuffle(cache_files)
-    val_n = min(args.val_size, max(0, len(cache_files) // 10))
-    val_files = cache_files[:val_n]
-    train_files = cache_files[val_n:]
-    print(f"Split: {len(train_files):,} train | {len(val_files):,} deterministic validation samples.")
+    val_files = [p for p, is_v in tagged_files if is_v]
+    train_files = [p for p, is_v in tagged_files if not is_v]
+    print(f"Ready: {len(tagged_files):,} pre-cached | {len(train_files):,} train | {len(val_files):,} deterministic validation samples.")
 
     del pipe.vae
     del pipe.text_encoder
@@ -351,6 +468,7 @@ def main() -> None:
             rank=args.lora_rank,
             alpha=args.lora_alpha,
             use_dora=not args.no_dora,
+            attn_rank=args.attn_rank,
         )
 
     spare_captured: List[torch.Tensor] = []
@@ -360,12 +478,17 @@ def main() -> None:
         print(f"SPARE enabled on block {args.spare_layer}/40 (weight={args.spare_weight}, stop_frac={args.spare_stop_frac})")
 
     llm_adapter.to(device=device, dtype=torch.bfloat16)
-    if args.resume_from:
+    if args.resume_from and not args.llm_adapter_pt:
         llm_ckpt = Path(args.resume_from) / "llm_adapter.pt"
         if llm_ckpt.exists():
-            llm_adapter.load_state_dict(torch.load(llm_ckpt, map_location="cpu", weights_only=True), strict=True)
-            print(f"Resumed llm_adapter from {llm_ckpt}", flush=True)
-    param_groups = [{"params": [p for p in transformer.parameters() if p.requires_grad], "lr": args.lr}]
+            load_llm_adapter_pt(llm_adapter, llm_ckpt, dtype=torch.bfloat16)
+    param_groups = build_layerwise_param_groups(
+        transformer,
+        base_lr=args.lr,
+        attn_lr_mult=args.attn_lr_mult,
+        early_lr_mult=args.early_lr_mult,
+        early_blocks=args.early_blocks,
+    )
     if not args.freeze_llm_adapter:
         llm_adapter.requires_grad_(True)
         param_groups.append({"params": list(llm_adapter.parameters()), "lr": args.llm_adapter_lr})
@@ -374,9 +497,13 @@ def main() -> None:
 
     optimizer = torch.optim.AdamW(param_groups, betas=(0.9, 0.99), weight_decay=0.01)
 
-    sample_batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed)
+    sample_batches = build_bucketed_batches(
+        train_files, args.batch_size, seed=args.seed, hires_batch_size=args.hires_batch_size
+    )
     total_micro = max(1, len(sample_batches) * args.epochs - args.skip_micro_batches)
     total_optim_steps = max(1, total_micro // args.grad_accum)
+    if args.max_steps > 0:
+        total_optim_steps = min(total_optim_steps, args.max_steps)
     warmup_steps = min(max(10, int(0.05 * total_optim_steps)), max(1, total_optim_steps // 4))
 
     def lr_lambda(step: int) -> float:
@@ -412,8 +539,14 @@ def main() -> None:
         if not args.freeze_llm_adapter:
             llm_adapter.train()
 
+    border_mask_cache: Dict[Tuple[int, int], torch.Tensor] = {}
+    stop_early = False
     for epoch in range(1, args.epochs + 1):
-        batches = build_bucketed_batches(train_files, args.batch_size, seed=args.seed + epoch)
+        if stop_early:
+            break
+        batches = build_bucketed_batches(
+            train_files, args.batch_size, seed=args.seed + epoch, hires_batch_size=args.hires_batch_size
+        )
         if epoch == 1 and args.skip_micro_batches > 0:
             skipped = min(args.skip_micro_batches, len(batches))
             batches = batches[skipped:]
@@ -457,7 +590,15 @@ def main() -> None:
                     padding_mask=padding_mask,
                     return_dict=False,
                 )[0].float()
-                fm_loss = F.mse_loss(v_pred, v_target)
+                if args.border_mask_weight < 1.0:
+                    hw = (v_pred.shape[-2], v_pred.shape[-1])
+                    if hw not in border_mask_cache:
+                        border_mask_cache[hw] = build_border_weight_map(
+                            hw[0], hw[1], args.border_mask_weight, device=device
+                        )
+                    fm_loss = ((v_pred - v_target).pow(2) * border_mask_cache[hw]).mean()
+                else:
+                    fm_loss = F.mse_loss(v_pred, v_target)
 
                 spare_loss = torch.zeros((), device=device)
                 if spare_active and spare_captured:
@@ -509,6 +650,11 @@ def main() -> None:
                         meta={"stage": "stage1_sft_spare", "step": abs_step, "epoch": epoch},
                     )
                     print(f"Saved checkpoint: {ckpt_dir}", flush=True)
+
+                if args.max_steps > 0 and global_step >= args.max_steps:
+                    print(f"Reached --max-steps={args.max_steps}; stopping Stage 1 cleanly.", flush=True)
+                    stop_early = True
+                    break
 
     if spare_handle is not None:
         spare_handle.remove()

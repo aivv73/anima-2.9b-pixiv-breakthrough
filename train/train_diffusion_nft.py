@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
 
 from train.common_anima import (
     attach_40layer_dora,
+    build_layerwise_param_groups,
     encode_image_to_normalized_latent,
     load_anima_pipeline,
     sample_flow_sigmas,
@@ -168,14 +169,21 @@ def main() -> None:
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--cache-dir", required=True)
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
+    parser.add_argument("--comfy-ckpt", default=None, help="Optional base ComfyUI/Forge-Neo single-file .safetensors checkpoint")
+    parser.add_argument("--llm-adapter-pt", default=None, help="Optional explicit llm_adapter .pt/.safetensors override")
     parser.add_argument("--prev-ckpt", default=None, help="Previous checkpoint merged as frozen v_old reference")
     parser.add_argument("--lora-rank", type=int, default=64)
+    parser.add_argument("--attn-rank", type=int, default=None, help="Optional lower LoRA rank for attention layers")
     parser.add_argument("--lora-alpha", type=int, default=64)
     parser.add_argument("--no-dora", action="store_true")
     parser.add_argument("--beta-nft", type=float, default=1.0, help="Implicit positive/negative contrast strength beta")
     parser.add_argument("--kl-weight", type=float, default=0.04, help="Velocity trust-region weight ||v_theta - v_old||^2")
     parser.add_argument("--colors-ortho", action="store_true", help="Enable COLORS (arXiv:2612.17876) orthogonal LoRA subspace protection")
     parser.add_argument("--lr", type=float, default=2.5e-5)
+    parser.add_argument("--attn-lr-mult", type=float, default=1.0)
+    parser.add_argument("--early-lr-mult", type=float, default=1.0)
+    parser.add_argument("--early-blocks", type=int, default=13)
+    parser.add_argument("--max-steps", type=int, default=0, help="Optional hard cap on optimizer steps (0 = full epochs)")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=4)
     parser.add_argument("--epochs", type=int, default=1)
@@ -195,6 +203,8 @@ def main() -> None:
 
     pipe = load_anima_pipeline(
         model_id=args.model_id,
+        comfy_ckpt=args.comfy_ckpt,
+        llm_adapter_pt=args.llm_adapter_pt,
         lora_path=args.prev_ckpt,
         merge_lora=bool(args.prev_ckpt),
         dtype=torch.bfloat16,
@@ -220,6 +230,7 @@ def main() -> None:
         rank=args.lora_rank,
         alpha=args.lora_alpha,
         use_dora=not args.no_dora,
+        attn_rank=args.attn_rank,
     )
 
     colors_bases: Dict[str, torch.Tensor] = {}
@@ -228,11 +239,20 @@ def main() -> None:
         project_lora_a_orthogonal(transformer, colors_bases, project_grad=False)
         print("[COLORS] Projected Stage 2 lora_A initialization onto Stage 1 orthogonal complement.", flush=True)
 
-    trainable_params = [p for p in transformer.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(trainable_params, lr=args.lr, betas=(0.9, 0.99), weight_decay=0.01)
+    param_groups = build_layerwise_param_groups(
+        transformer,
+        base_lr=args.lr,
+        attn_lr_mult=args.attn_lr_mult,
+        early_lr_mult=args.early_lr_mult,
+        early_blocks=args.early_blocks,
+    )
+    trainable_params = [p for g in param_groups for p in g["params"]]
+    optimizer = torch.optim.AdamW(param_groups, betas=(0.9, 0.99), weight_decay=0.01)
 
     sample_batches = build_batches(cache_files, args.batch_size, seed=args.seed)
     total_optim_steps = max(1, (len(sample_batches) * args.epochs) // args.grad_accum)
+    if args.max_steps > 0:
+        total_optim_steps = min(total_optim_steps, args.max_steps)
     warmup_steps = max(10, int(0.08 * total_optim_steps))
 
     def lr_lambda(step: int) -> float:
@@ -250,7 +270,10 @@ def main() -> None:
 
     transformer.train()
 
+    stop_early = False
     for epoch in range(1, args.epochs + 1):
+        if stop_early:
+            break
         batches = build_batches(cache_files, args.batch_size, seed=args.seed + epoch)
         print(f"\n=== Stage 2 DiffusionNFT (ICLR 2026 Oral) | Epoch {epoch}/{args.epochs} | {len(batches)} micro-batches ===")
 
@@ -336,6 +359,11 @@ def main() -> None:
                         meta={"stage": "stage2_diffusion_nft", "step": global_step, "beta_nft": beta},
                     )
                     print(f"Saved DiffusionNFT checkpoint: {ckpt_dir}", flush=True)
+
+                if args.max_steps > 0 and global_step >= args.max_steps:
+                    print(f"Reached --max-steps={args.max_steps}; stopping Stage 2 cleanly.", flush=True)
+                    stop_early = True
+                    break
 
     final_dir = out_dir / "final"
     save_anima_checkpoint(
