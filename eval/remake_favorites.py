@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Optional
@@ -113,6 +114,8 @@ def main() -> None:
     parser.add_argument("--model-id", required=True, help="Path to diffusers_merged or HF model repo")
     parser.add_argument("--lora-path", default=None)
     parser.add_argument("--init-dir", default=None, help="Folder of source images named fav01.png / 46219.jpg for img2img")
+    parser.add_argument("--rollouts-root", default=None, help="Path to nft_iter1/rollouts to auto-read exact lossless dpo_XXXXX/kY.png")
+    parser.add_argument("--copy-src-to", default=None, help="Optional dir (e.g. fav_src) to copy the 16 exact lossless PNGs into")
     parser.add_argument("--strength", type=float, default=0.45, help="Denoise strength for img2img (0.35-0.55 preserves pose)")
     parser.add_argument("--use-c2f", action="store_true", help="Prefer best_c2f_prompt when available")
     parser.add_argument("--num-seeds", type=int, default=2, help="Number of seeds per prompt in txt2img mode")
@@ -125,6 +128,10 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     init_dir = Path(args.init_dir) if args.init_dir else None
+    rollouts_root = Path(args.rollouts_root) if args.rollouts_root else None
+    copy_src_to = Path(args.copy_src_to) if args.copy_src_to else None
+    if copy_src_to is not None:
+        copy_src_to.mkdir(parents=True, exist_ok=True)
 
     pipe = load_anima_pipeline(
         model_id=args.model_id,
@@ -135,16 +142,26 @@ def main() -> None:
 
     for it in items:
         fid = it["id"]
-        prompt = (it.get("best_c2f_prompt") or it["prompt"]) if args.use_c2f else it["prompt"]
+        prompt = (
+            it.get("exact_gen_prompt")
+            or (it.get("best_c2f_prompt") if args.use_c2f else None)
+            or it["prompt"]
+        )
         w, h = int(it["width"]), int(it["height"])
         base_seed = int(it["seed"])
 
         src_img: Optional[Path] = None
         if init_dir is not None:
-            for cand_name in (it.get("source_filename", ""), f"{fid}.png", f"{fid}.jpg"):
+            for cand_name in (it.get("source_filename", ""), f"{fid}.png", f"{fid}.jpg", f"{fid}_{it['title']}.png"):
                 if cand_name and (init_dir / cand_name).exists():
                     src_img = init_dir / cand_name
                     break
+        if src_img is None and rollouts_root is not None and it.get("rollout_rel_path"):
+            cand = rollouts_root / it["rollout_rel_path"]
+            if cand.exists():
+                src_img = cand
+        if src_img is not None and copy_src_to is not None:
+            shutil.copy2(src_img, copy_src_to / f"{fid}_{it['title']}{src_img.suffix}")
 
         if src_img is not None:
             im_in = Image.open(src_img).convert("RGB")
