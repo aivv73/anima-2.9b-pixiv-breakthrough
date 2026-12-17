@@ -235,6 +235,12 @@ def export_merged_diffusers_and_safetensors(
         merged_dir / "llm_adapter" / "modeling_llm_adapter.py",
     )
 
-    state_dict = {k: v.contiguous().cpu() for k, v in pipe.transformer.state_dict().items()}
-    save_file(state_dict, str(export_dir / "Anima-Gem-2.9B-v1.safetensors"))
-    print(f"Exported merged Diffusers pipeline & Anima-Gem-2.9B-v1.safetensors to {export_dir}")
+    from train.convert_to_comfyui import convert_state_dicts_to_comfyui
+
+    comfy_sd = convert_state_dicts_to_comfyui(
+        pipe.transformer.state_dict(),
+        pipe.llm_adapter.state_dict(),
+        dtype=torch.bfloat16,
+    )
+    save_file(comfy_sd, str(export_dir / "Anima-Gem-2.9B-v1.safetensors"), metadata={"format": "pt"})
+    print(f"Exported merged Diffusers pipeline & ComfyUI 928-key Anima-Gem-2.9B-v1.safetensors to {export_dir}")

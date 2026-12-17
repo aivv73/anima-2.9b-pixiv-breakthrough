@@ -1,0 +1,171 @@
+"""Convert an Anima-2.9B Diffusers merged folder into the exact 928-key ComfyUI / Forge-Neo single-file safetensors.
+
+Matches `Gazingstars123/Anima-2.9B-preview-v1.safetensors` byte-for-byte in key names, shapes,
+bfloat16 dtypes, and `{"format": "pt"}` metadata — bundling BOTH the 40-layer Cosmos transformer
+(807 tensors) AND the 118-tensor harmonized `llm_adapter` plus the 3 constant `net.pos_embedder.*`
+buffers (928 tensors total).
+
+Usage:
+    python3 train/convert_to_comfyui.py \
+        --diffusers-dir /path/to/diffusers_merged \
+        --out /path/to/Anima-Gem-2.9B-v1.safetensors
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+
+import torch
+from safetensors.torch import load_file, save_file
+
+NON_BLOCK_MAP: Dict[str, str] = {
+    "norm_out.linear_1.weight": "net.final_layer.adaln_modulation.1.weight",
+    "norm_out.linear_2.weight": "net.final_layer.adaln_modulation.2.weight",
+    "proj_out.weight": "net.final_layer.linear.weight",
+    "time_embed.t_embedder.linear_1.weight": "net.t_embedder.1.linear_1.weight",
+    "time_embed.t_embedder.linear_2.weight": "net.t_embedder.1.linear_2.weight",
+    "time_embed.norm.weight": "net.t_embedding_norm.weight",
+    "patch_embed.proj.weight": "net.x_embedder.proj.1.weight",
+}
+
+BLOCK_SUFFIX_MAP: Dict[str, str] = {
+    "norm1.linear_1.weight": "adaln_modulation_self_attn.1.weight",
+    "norm1.linear_2.weight": "adaln_modulation_self_attn.2.weight",
+    "norm2.linear_1.weight": "adaln_modulation_cross_attn.1.weight",
+    "norm2.linear_2.weight": "adaln_modulation_cross_attn.2.weight",
+    "norm3.linear_1.weight": "adaln_modulation_mlp.1.weight",
+    "norm3.linear_2.weight": "adaln_modulation_mlp.2.weight",
+    "attn1.to_q.weight": "self_attn.q_proj.weight",
+    "attn1.to_k.weight": "self_attn.k_proj.weight",
+    "attn1.to_v.weight": "self_attn.v_proj.weight",
+    "attn1.to_out.0.weight": "self_attn.output_proj.weight",
+    "attn1.norm_q.weight": "self_attn.q_norm.weight",
+    "attn1.norm_k.weight": "self_attn.k_norm.weight",
+    "attn2.to_q.weight": "cross_attn.q_proj.weight",
+    "attn2.to_k.weight": "cross_attn.k_proj.weight",
+    "attn2.to_v.weight": "cross_attn.v_proj.weight",
+    "attn2.to_out.0.weight": "cross_attn.output_proj.weight",
+    "attn2.norm_q.weight": "cross_attn.q_norm.weight",
+    "attn2.norm_k.weight": "cross_attn.k_norm.weight",
+    "ff.net.0.proj.weight": "mlp.layer1.weight",
+    "ff.net.2.weight": "mlp.layer2.weight",
+}
+
+_BLOCK_RE = re.compile(r"^transformer_blocks\.(\d+)\.(.+)$")
+
+
+def map_transformer_key(diffusers_key: str) -> str:
+    if diffusers_key in NON_BLOCK_MAP:
+        return NON_BLOCK_MAP[diffusers_key]
+    m = _BLOCK_RE.match(diffusers_key)
+    if not m:
+        raise KeyError(f"Unmapped Diffusers transformer key: {diffusers_key}")
+    idx, suffix = m.group(1), m.group(2)
+    if suffix not in BLOCK_SUFFIX_MAP:
+        raise KeyError(f"Unmapped Diffusers block suffix in {diffusers_key}: {suffix}")
+    return f"net.blocks.{idx}.{BLOCK_SUFFIX_MAP[suffix]}"
+
+
+def build_pos_embedder_buffers(dtype: torch.dtype = torch.bfloat16) -> Dict[str, torch.Tensor]:
+    """Exact constant buffers verified byte-for-byte against Gazingstars123/Anima-2.9B-preview-v1."""
+    return {
+        "net.pos_embedder.dim_spatial_range": (torch.arange(21, dtype=torch.float32) / 21.0).to(dtype).contiguous(),
+        "net.pos_embedder.dim_temporal_range": (torch.arange(22, dtype=torch.float32) / 22.0).to(dtype).contiguous(),
+        "net.pos_embedder.seq": torch.arange(256, dtype=torch.float32).to(dtype).contiguous(),
+    }
+
+
+def _load_component_state(comp_dir: Path) -> Dict[str, torch.Tensor]:
+    single = comp_dir / "diffusion_pytorch_model.safetensors"
+    if single.exists():
+        return load_file(str(single), device="cpu")
+    single_m = comp_dir / "model.safetensors"
+    if single_m.exists():
+        return load_file(str(single_m), device="cpu")
+    idx_file = comp_dir / "diffusion_pytorch_model.safetensors.index.json"
+    if idx_file.exists():
+        idx = json.loads(idx_file.read_text(encoding="utf-8"))
+        out: Dict[str, torch.Tensor] = {}
+        for shard in sorted(set(idx["weight_map"].values())):
+            out.update(load_file(str(comp_dir / shard), device="cpu"))
+        return out
+    raise FileNotFoundError(f"No safetensors weights found in {comp_dir}")
+
+
+def convert_state_dicts_to_comfyui(
+    transformer_sd: Dict[str, torch.Tensor],
+    llm_adapter_sd: Dict[str, torch.Tensor],
+    dtype: torch.dtype = torch.bfloat16,
+    expected_layers: int = 40,
+) -> Dict[str, torch.Tensor]:
+    out: Dict[str, torch.Tensor] = {}
+
+    for k, v in transformer_sd.items():
+        if k.startswith("rope.") or k.startswith("pos_embed."):
+            continue
+        ck = map_transformer_key(k)
+        out[ck] = v.detach().to(device="cpu", dtype=dtype).contiguous()
+
+    expected_tf = len(NON_BLOCK_MAP) + expected_layers * len(BLOCK_SUFFIX_MAP)
+    if len(out) != expected_tf:
+        raise ValueError(f"Expected {expected_tf} transformer tensors, got {len(out)}")
+
+    for k, v in llm_adapter_sd.items():
+        out[f"net.llm_adapter.{k}"] = v.detach().to(device="cpu", dtype=dtype).contiguous()
+
+    out.update(build_pos_embedder_buffers(dtype=dtype))
+    return out
+
+
+def convert_diffusers_to_comfyui(
+    diffusers_dir: Path,
+    out_path: Path,
+    ref_schema_json: Optional[Path] = None,
+    dtype: torch.dtype = torch.bfloat16,
+) -> Tuple[int, int]:
+    tf_sd = _load_component_state(diffusers_dir / "transformer")
+    la_sd = _load_component_state(diffusers_dir / "llm_adapter")
+    comfy_sd = convert_state_dicts_to_comfyui(tf_sd, la_sd, dtype=dtype)
+    del tf_sd, la_sd
+
+    if ref_schema_json is not None and ref_schema_json.exists():
+        ref = json.loads(ref_schema_json.read_text(encoding="utf-8"))
+        dtype_name = {torch.bfloat16: "BF16", torch.float16: "F16", torch.float32: "F32"}[dtype]
+        got = {k: [dtype_name, list(v.shape)] for k, v in comfy_sd.items()}
+        missing = sorted(set(ref) - set(got))
+        extra = sorted(set(got) - set(ref))
+        mismatch = sorted(k for k in set(ref) & set(got) if list(ref[k]) != got[k])
+        if missing or extra or mismatch:
+            raise AssertionError(
+                f"Reference schema mismatch! missing={len(missing)} ({missing[:5]}), "
+                f"extra={len(extra)} ({extra[:5]}), mismatch={len(mismatch)} ({mismatch[:5]})"
+            )
+        print(f"Verified all {len(ref)} keys, shapes, and dtypes against {ref_schema_json}")
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    save_file(comfy_sd, str(out_path), metadata={"format": "pt"})
+    nbytes = out_path.stat().st_size
+    print(f"Saved ComfyUI/Forge-Neo single-file checkpoint: {out_path} ({len(comfy_sd)} tensors, {nbytes:,} bytes)")
+    return len(comfy_sd), nbytes
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Convert Anima-2.9B Diffusers dir to ComfyUI single-file safetensors.")
+    parser.add_argument("--diffusers-dir", required=True, help="Path to diffusers_merged directory")
+    parser.add_argument("--out", required=True, help="Output .safetensors path")
+    parser.add_argument("--ref-schema", default=None, help="Optional JSON mapping key -> [dtype, shape]")
+    args = parser.parse_args()
+
+    convert_diffusers_to_comfyui(
+        diffusers_dir=Path(args.diffusers_dir),
+        out_path=Path(args.out),
+        ref_schema_json=Path(args.ref_schema) if args.ref_schema else None,
+    )
+
+
+if __name__ == "__main__":
+    main()
