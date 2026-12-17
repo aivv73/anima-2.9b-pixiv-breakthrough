@@ -56,6 +56,19 @@ BLOCK_SUFFIX_MAP: Dict[str, str] = {
 }
 
 _BLOCK_RE = re.compile(r"^transformer_blocks\.(\d+)\.(.+)$")
+_COMFY_BLOCK_RE = re.compile(r"^blocks\.(\d+)\.(.+)$")
+_COMFY_PREFIXES = ("model.diffusion_model.", "diffusion_model.", "net.")
+
+
+def _strip_comfy_prefix(key: str) -> str:
+    for prefix in _COMFY_PREFIXES:
+        if key.startswith(prefix):
+            return key[len(prefix) :]
+    return key
+
+
+INV_NON_BLOCK_MAP: Dict[str, str] = {_strip_comfy_prefix(v): k for k, v in NON_BLOCK_MAP.items()}
+INV_BLOCK_SUFFIX_MAP: Dict[str, str] = {v: k for k, v in BLOCK_SUFFIX_MAP.items()}
 
 
 def map_transformer_key(diffusers_key: str) -> str:
@@ -68,6 +81,28 @@ def map_transformer_key(diffusers_key: str) -> str:
     if suffix not in BLOCK_SUFFIX_MAP:
         raise KeyError(f"Unmapped Diffusers block suffix in {diffusers_key}: {suffix}")
     return f"net.blocks.{idx}.{BLOCK_SUFFIX_MAP[suffix]}"
+
+
+def map_comfyui_key(comfy_key: str) -> Tuple[str, str]:
+    """Map a ComfyUI/Forge-Neo single-file key to `(component, diffusers_key)`.
+
+    Supports `net.*`, `model.diffusion_model.*`, `diffusion_model.*`, and bare prefixes.
+    Returns `component` in `{"transformer", "llm_adapter", "ignore"}`.
+    """
+    bare = _strip_comfy_prefix(comfy_key)
+    if bare.startswith("pos_embedder."):
+        return "ignore", bare
+    if bare.startswith("llm_adapter."):
+        return "llm_adapter", bare[len("llm_adapter.") :]
+    if bare in INV_NON_BLOCK_MAP:
+        return "transformer", INV_NON_BLOCK_MAP[bare]
+    m = _COMFY_BLOCK_RE.match(bare)
+    if not m:
+        raise KeyError(f"Unmapped ComfyUI Anima key: {comfy_key} (bare={bare})")
+    idx, suffix = m.group(1), m.group(2)
+    if suffix not in INV_BLOCK_SUFFIX_MAP:
+        raise KeyError(f"Unmapped ComfyUI block suffix in {comfy_key}: {suffix}")
+    return "transformer", f"transformer_blocks.{idx}.{INV_BLOCK_SUFFIX_MAP[suffix]}"
 
 
 def build_pos_embedder_buffers(dtype: torch.dtype = torch.bfloat16) -> Dict[str, torch.Tensor]:
@@ -119,6 +154,74 @@ def convert_state_dicts_to_comfyui(
 
     out.update(build_pos_embedder_buffers(dtype=dtype))
     return out
+
+
+def convert_comfyui_state_dict_to_diffusers(
+    comfy_sd: Dict[str, torch.Tensor],
+    dtype: Optional[torch.dtype] = None,
+    expected_layers: int = 40,
+) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor], int]:
+    """Split a ComfyUI/Forge-Neo Anima-2.9B state dict into `(transformer_sd, llm_adapter_sd, ignored)`."""
+    tf_sd: Dict[str, torch.Tensor] = {}
+    la_sd: Dict[str, torch.Tensor] = {}
+    ignored = 0
+    for k, v in comfy_sd.items():
+        comp, dk = map_comfyui_key(k)
+        if comp == "ignore":
+            ignored += 1
+            continue
+        t = v.to(dtype=dtype) if dtype is not None and v.dtype != dtype else v
+        if comp == "transformer":
+            tf_sd[dk] = t
+        else:
+            la_sd[dk] = t
+    expected_tf = len(NON_BLOCK_MAP) + expected_layers * len(BLOCK_SUFFIX_MAP)
+    if len(tf_sd) != expected_tf:
+        raise ValueError(f"Expected {expected_tf} transformer tensors (Anima-2.9B), got {len(tf_sd)}")
+    return tf_sd, la_sd, ignored
+
+
+def load_comfyui_into_anima_pipeline(
+    pipe,
+    ckpt_path: str | Path,
+    dtype: torch.dtype = torch.bfloat16,
+    keep_base_llm_adapter: bool = False,
+    base_llm_adapter_sd: Optional[Dict[str, torch.Tensor]] = None,
+) -> Dict[str, int]:
+    """Load a single-file ComfyUI/Forge-Neo Anima-2.9B `.safetensors` into an existing pipeline in place."""
+    import gc
+
+    path = Path(ckpt_path)
+    raw_sd = load_file(str(path), device="cpu")
+    tf_sd, la_sd, ignored = convert_comfyui_state_dict_to_diffusers(raw_sd, dtype=dtype)
+    del raw_sd
+
+    incompat = pipe.transformer.load_state_dict(tf_sd, strict=False)
+    bad_missing = [k for k in incompat.missing_keys if not (k.startswith("rope.") or k.startswith("pos_embed."))]
+    if bad_missing or incompat.unexpected_keys:
+        raise RuntimeError(
+            f"Transformer mismatch loading {path.name}: missing={bad_missing[:10]}, "
+            f"unexpected={incompat.unexpected_keys[:10]}"
+        )
+    n_tf = len(tf_sd)
+    del tf_sd
+
+    n_la = 0
+    if la_sd and not keep_base_llm_adapter:
+        pipe.llm_adapter.load_state_dict(la_sd, strict=True)
+        n_la = len(la_sd)
+    elif base_llm_adapter_sd is not None:
+        pipe.llm_adapter.load_state_dict(base_llm_adapter_sd, strict=True)
+    elif not la_sd:
+        print(f"[Warn] {path.name} has no bundled llm_adapter; keeping current llm_adapter weights.")
+    del la_sd
+    gc.collect()
+
+    print(
+        f"Loaded ComfyUI checkpoint {path.name}: {n_tf} transformer tensors, "
+        f"{n_la} llm_adapter tensors (ignored {ignored} pos_embedder buffers)."
+    )
+    return {"transformer": n_tf, "llm_adapter": n_la, "ignored": ignored}
 
 
 def convert_diffusers_to_comfyui(

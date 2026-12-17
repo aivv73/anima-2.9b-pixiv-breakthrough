@@ -32,29 +32,19 @@ DEFAULT_NEGATIVE = (
 )
 
 
-def generate_benchmark_images(
+def generate_images_with_pipeline(
+    pipe,
     prompts: List[Dict[str, Any]],
     out_dir: Path,
-    model_id: str,
-    lora_path: Optional[str],
     steps: int,
     guidance_scale: float,
     negative_prompt: str,
     batch_size: int = 4,
     skip_existing: bool = True,
-    keep_base_llm_adapter: bool = False,
 ) -> Dict[str, Path]:
     import torch
-    from train.common_anima import load_anima_pipeline
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    pipe = load_anima_pipeline(
-        model_id=model_id,
-        lora_path=lora_path,
-        keep_base_llm_adapter=keep_base_llm_adapter,
-        dtype=torch.bfloat16,
-    )
-
     paths: Dict[str, Path] = {}
     pending_by_size: Dict[tuple[int, int], List[Dict[str, Any]]] = defaultdict(list)
     for item in prompts:
@@ -65,6 +55,10 @@ def generate_benchmark_images(
         pending_by_size[(int(item["width"]), int(item["height"]))].append(item)
 
     done_count = len(prompts) - sum(len(v) for v in pending_by_size.values())
+    if done_count == len(prompts):
+        print(f"All {len(prompts)} images already exist in {out_dir} — skipping generation.", flush=True)
+        return paths
+
     for (w, h), bucket in pending_by_size.items():
         for start in range(0, len(bucket), batch_size):
             chunk = bucket[start : start + batch_size]
@@ -90,6 +84,46 @@ def generate_benchmark_images(
             )
 
     return paths
+
+
+def generate_benchmark_images(
+    prompts: List[Dict[str, Any]],
+    out_dir: Path,
+    model_id: str,
+    lora_path: Optional[str],
+    steps: int,
+    guidance_scale: float,
+    negative_prompt: str,
+    batch_size: int = 4,
+    skip_existing: bool = True,
+    keep_base_llm_adapter: bool = False,
+    comfy_ckpt: Optional[str] = None,
+) -> Dict[str, Path]:
+    import torch
+    from train.common_anima import load_anima_pipeline
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if skip_existing and all((out_dir / f"{it['id']}.png").exists() for it in prompts):
+        print(f"All {len(prompts)} images already exist in {out_dir} — skipping pipeline load.", flush=True)
+        return {it["id"]: out_dir / f"{it['id']}.png" for it in prompts}
+
+    pipe = load_anima_pipeline(
+        model_id=model_id,
+        lora_path=lora_path,
+        comfy_ckpt=comfy_ckpt,
+        keep_base_llm_adapter=keep_base_llm_adapter,
+        dtype=torch.bfloat16,
+    )
+    return generate_images_with_pipeline(
+        pipe=pipe,
+        prompts=prompts,
+        out_dir=out_dir,
+        steps=steps,
+        guidance_scale=guidance_scale,
+        negative_prompt=negative_prompt,
+        batch_size=batch_size,
+        skip_existing=skip_existing,
+    )
 
 
 def write_html_report(
@@ -155,6 +189,7 @@ def main() -> None:
     parser.add_argument("--out-dir", required=True, help="Output directory for images & metrics")
     parser.add_argument("--run-name", default="anima-2.9b-run")
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
+    parser.add_argument("--comfy-ckpt", default=None, help="Optional ComfyUI/Forge-Neo single-file .safetensors checkpoint")
     parser.add_argument("--lora-path", default=None, help="Optional LoRA/DoRA adapter dir or safetensors")
     parser.add_argument("--keep-base-llm-adapter", action="store_true", help="Keep base Anima llm_adapter (for character/artist A/B testing)")
     parser.add_argument("--steps", type=int, default=28)
@@ -185,6 +220,7 @@ def main() -> None:
             negative_prompt=args.negative_prompt,
             batch_size=args.batch_size,
             keep_base_llm_adapter=args.keep_base_llm_adapter,
+            comfy_ckpt=args.comfy_ckpt,
         )
 
     engine = DecisionRewardEngine(

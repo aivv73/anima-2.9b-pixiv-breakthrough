@@ -117,6 +117,7 @@ def attach_40layer_dora(
 def load_anima_pipeline(
     model_id: str = "CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers",
     lora_path: Optional[str] = None,
+    comfy_ckpt: Optional[str] = None,
     merge_lora: bool = False,
     keep_base_llm_adapter: bool = False,
     dtype: torch.dtype = torch.bfloat16,
@@ -164,6 +165,16 @@ def load_anima_pipeline(
         vae=vae,
         scheduler=scheduler,
     )
+
+    if comfy_ckpt:
+        from train.convert_to_comfyui import load_comfyui_into_anima_pipeline
+
+        load_comfyui_into_anima_pipeline(
+            pipe,
+            comfy_ckpt,
+            dtype=dtype,
+            keep_base_llm_adapter=keep_base_llm_adapter,
+        )
 
     if lora_path:
         lp = Path(lora_path)
