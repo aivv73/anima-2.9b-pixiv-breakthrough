@@ -65,7 +65,7 @@ DEFAULT_MODELS = [m["name"] for m in MODEL_SPECS]
 
 def download_checkpoint(url: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
-    if dest.exists() and dest.stat().st_size > 4_500_000_000:
+    if dest.exists() and dest.stat().st_size > 3_500_000_000:
         print(f"Using cached checkpoint {dest} ({dest.stat().st_size / 1e9:.2f} GB)", flush=True)
         return
 
