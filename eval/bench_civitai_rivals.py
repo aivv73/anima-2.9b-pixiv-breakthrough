@@ -163,6 +163,11 @@ def main() -> None:
     parser.add_argument("--prompts", default=str(ROOT / "eval" / "prompts_civitai_anima_24.json"))
     parser.add_argument("--out-root", required=True, help="Output root dir (e.g. $DRIVE/eval/civitai_24)")
     parser.add_argument("--cache-dir", default="/content/rivals", help="Temp dir for downloaded .safetensors")
+    parser.add_argument(
+        "--cache-db",
+        default="/tmp/civitai_decision_cache.sqlite",
+        help="SQLite cache path (keep on local disk, NOT Google Drive FUSE, because SQLite WAL locks on FUSE)",
+    )
     parser.add_argument("--model-id", default="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers")
     parser.add_argument(
         "--models",
@@ -254,7 +259,8 @@ def main() -> None:
         return
 
     print("\n=== Phase 2: Gemini Decision-2 Scoring & Pairwise vs Anchor ===", flush=True)
-    shared_cache = out_root / "decision_cache.sqlite"
+    shared_cache = Path(args.cache_db)
+    shared_cache.parent.mkdir(parents=True, exist_ok=True)
     anchor_name = args.anchor if args.anchor in [m["name"] for m in selected] else selected[0]["name"]
     anchor_dir = out_root / anchor_name
 
@@ -296,6 +302,19 @@ def main() -> None:
                 rival_wins = sum(1 for x in margins if x > 0.0)
                 anchor_wins = sum(1 for x in margins if x < 0.0)
                 ties = n - rival_wins - anchor_wins
+                sub_summary = {}
+                for axis in ("overall_winner", "anatomy_winner", "aesthetic_2d_winner"):
+                    am = [
+                        v["pairwise"]["sub_winners"][axis]["p_b"] - v["pairwise"]["sub_winners"][axis]["p_a"]
+                        for v in per.values()
+                        if axis in v.get("pairwise", {}).get("sub_winners", {})
+                    ]
+                    if am:
+                        sub_summary[axis] = {
+                            "anchor_wins": sum(1 for x in am if x > 0.0),
+                            "anchor_win_rate": round(sum(1 for x in am if x > 0.0) / len(am), 4),
+                            "anchor_mean_margin": round(sum(am) / len(am), 4),
+                        }
                 row["vs_anchor"] = {
                     "anchor": anchor_name,
                     "compared": n,
@@ -305,6 +324,7 @@ def main() -> None:
                     "rival_win_rate": round(rival_wins / n, 4),
                     "anchor_win_rate": round(anchor_wins / n, 4),
                     "anchor_mean_margin": round(-sum(margins) / n, 4),
+                    "sub_winners": sub_summary,
                 }
         rows.append(row)
 
