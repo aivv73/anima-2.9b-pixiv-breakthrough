@@ -1,0 +1,46 @@
+[
+  {
+    "id": "liz01",
+    "category": "character",
+    "source": "https://civitai.com/articles/25969/anima-model-comparison",
+    "label": "Zelda kiss",
+    "width": 896,
+    "height": 1152,
+    "seed": 1,
+    "negative_prompt": "worst quality, low quality, score_1",
+    "prompt": "masterpiece, best quality, score_9, 1girl, 1boy, princess zelda, the legend of zelda: breath of the wild, standing, kiss, hug, closed eyes, outdoors"
+  },
+  {
+    "id": "liz02",
+    "category": "portrait",
+    "source": "https://civitai.com/articles/25969/anima-model-comparison",
+    "label": "Portrait",
+    "width": 896,
+    "height": 1152,
+    "seed": 1,
+    "negative_prompt": "worst quality, low quality, score_1",
+    "prompt": "masterpiece, best quality, score_9, 1girl, face, portrait, looking at viewer, closed mouth"
+  },
+  {
+    "id": "liz03",
+    "category": "scene_atmosphere",
+    "source": "https://civitai.com/articles/25969/anima-model-comparison",
+    "label": "Forest Angel",
+    "width": 896,
+    "height": 1152,
+    "seed": 1,
+    "negative_prompt": "worst quality, low quality, score_1",
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, blonde hair, wavy hair, angel, angel wings, halo, smile, sitting, forest, white dress"
+  },
+  {
+    "id": "liz04",
+    "category": "character",
+    "source": "https://civitai.com/articles/25969/anima-model-comparison",
+    "label": "Library Catgirl",
+    "width": 896,
+    "height": 1152,
+    "seed": 1,
+    "negative_prompt": "worst quality, low quality, score_1",
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, long hair, black hair, blunt bangs, straight hair, round eyewear, cat girl, cat ears, cat tail, standing, holding cat, cat, looking at viewer, library, dark, dim lighting"
+  }
+]
