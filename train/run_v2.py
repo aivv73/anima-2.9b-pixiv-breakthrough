@@ -238,9 +238,17 @@ def main() -> None:
     parser.add_argument("--nft-rank", type=int, default=32)
     parser.add_argument("--nft-attn-rank", type=int, default=16)
     parser.add_argument("--nft-lr", type=float, default=1.5e-5)
+    parser.add_argument("--nft-attn-lr-mult", type=float, default=0.40)
+    parser.add_argument("--nft-early-lr-mult", type=float, default=1.20)
+    parser.add_argument("--nft-late-cv-lr-mult", type=float, default=1.0, help="Extra LR mult on blocks >= late-blocks-start attn2.to_v")
+    parser.add_argument("--nft-late-blocks-start", type=int, default=30)
+    parser.add_argument("--nft-no-dora", action="store_true", help="Train pure LoRA without DoRA magnitude vector")
     parser.add_argument("--nft-kl-weight", type=float, default=0.06)
     parser.add_argument("--nft-beta", type=float, default=1.0)
     parser.add_argument("--nft-epochs", type=int, default=1)
+    parser.add_argument("--nft-save-every", type=int, default=50)
+    parser.add_argument("--nft-tag", default="", help="Optional suffix to isolate ckpt/export/eval dirs (e.g. 'purelora350')")
+    parser.add_argument("--nft-eval-steps", nargs="*", default=[], help="Optional intermediate step dirs to also eval on civitai_24 (e.g. step_00080 step_00160)")
     parser.add_argument("--no-c2f", action="store_true")
     parser.add_argument("--no-diversity", action="store_true")
     parser.add_argument("--unassign-when-done", action="store_true")
@@ -426,7 +434,9 @@ def main() -> None:
             rcmd += ["--use-diversity", "--diversity-weight", "0.10"]
         run(rcmd, f"Stage 2a: Generate C2F-DiffusionNFT Rollouts ({args.nft_prompts} prompts)")
 
-        nft_dir = v2_dir / "ckpt_stage2_nft"
+        tag = args.nft_tag.strip()
+        tag_sfx = f"_{tag}" if tag else ""
+        nft_dir = v2_dir / f"ckpt_stage2_nft{tag_sfx}"
         if not (nft_dir / "final" / "transformer_lora").exists():
             ncmd = [
                 py, str(ROOT / "train" / "train_diffusion_nft.py"),
@@ -440,24 +450,67 @@ def main() -> None:
                 "--attn-rank", str(args.nft_attn_rank),
                 "--lora-alpha", str(args.nft_rank),
                 "--lr", str(args.nft_lr),
-                "--attn-lr-mult", "0.40",
-                "--early-lr-mult", "1.20",
+                "--attn-lr-mult", str(args.nft_attn_lr_mult),
+                "--early-lr-mult", str(args.nft_early_lr_mult),
+                "--late-cv-lr-mult", str(args.nft_late_cv_lr_mult),
+                "--late-blocks-start", str(args.nft_late_blocks_start),
                 "--beta-nft", str(args.nft_beta),
                 "--kl-weight", str(args.nft_kl_weight),
                 "--batch-size", str(nft_bs),
                 "--grad-accum", str(nft_ga),
                 "--epochs", str(args.nft_epochs),
-                "--save-every", "50",
+                "--save-every", str(args.nft_save_every),
             ]
+            if args.nft_no_dora:
+                ncmd.append("--no-dora")
             if prev_ckpt is not None:
                 ncmd += ["--prev-ckpt", str(prev_ckpt), "--colors-ortho"]
-            run(ncmd, "Stage 2b: Train DiffusionNFT + COLORS (v2)")
+            mode_lbl = "Pure LoRA" if args.nft_no_dora else "DoRA"
+            run(ncmd, f"Stage 2b: Train DiffusionNFT ({mode_lbl}, tag={tag or 'default'})")
         else:
             print(f"[v2] Stage 2 final checkpoint exists at {nft_dir / 'final'} — skipping training.", flush=True)
 
+        # Optional intermediate epoch checkpoint evals on civitai_24 (adapter-only, fast check for peak epoch)
+        final_step = None
+        final_meta = nft_dir / "final" / "train_meta.json"
+        if final_meta.exists():
+            try:
+                final_step = int(json.loads(final_meta.read_text(encoding="utf-8")).get("step", 0))
+            except Exception:
+                final_step = None
+        for sub in args.nft_eval_steps:
+            ckpt_p = nft_dir / sub
+            if not (ckpt_p / "transformer_lora").exists():
+                print(f"[v2] Intermediate step {sub} not found in {nft_dir} — skipping.", flush=True)
+                continue
+            if final_step is not None and sub.startswith("step_"):
+                try:
+                    if abs(int(sub.split("_", 1)[1]) - final_step) <= 5:
+                        print(f"[v2] Skipping {sub} (within 5 steps of final={final_step}).", flush=True)
+                        continue
+                except ValueError:
+                    pass
+            if prev_ckpt is None:
+                key = f"v2{tag_sfx}_{sub}_civ24"
+                summary[key] = eval_with_extra_pairwise(
+                    run_name=key,
+                    prompts_path=prompts_civ,
+                    out_dir=eval_root / key,
+                    primary_anchor=anchor_nova,
+                    secondary_anchor=anchor_silv,
+                    secondary_name="silv_la2b",
+                    comfy_ckpt=silvermoon,
+                    llm_adapter_pt=la_pt,
+                    lora_path=ckpt_p,
+                    eval_bs=eval_bs,
+                    cache_db=eval_cache_db,
+                )
+                summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
         # Export verified 928-key single-file checkpoint and evaluate THAT exact file!
-        export_dir = v2_dir / "export_v2"
-        out_st = export_dir / "Anima-Gem-2.9B-v2.safetensors"
+        export_dir = v2_dir / f"export_v2{tag_sfx}"
+        out_filename = f"Anima-Gem-2.9B-v2-{tag}.safetensors" if tag else "Anima-Gem-2.9B-v2.safetensors"
+        out_st = export_dir / out_filename
         if not out_st.exists():
             ckpts = ([str(prev_ckpt)] if prev_ckpt is not None else []) + [str(nft_dir / "final")]
             run(
@@ -468,15 +521,17 @@ def main() -> None:
                     "--llm-adapter-pt", str(la_pt),
                     "--checkpoints", *ckpts,
                     "--out-dir", str(export_dir),
-                    "--out-filename", "Anima-Gem-2.9B-v2.safetensors",
+                    "--out-filename", out_filename,
                 ],
-                "Stage 2c: Export Verified 928-Key Anima-Gem-2.9B-v2.safetensors",
+                f"Stage 2c: Export Verified 928-Key {out_filename}",
             )
 
-        summary["v2_final_civ24"] = eval_with_extra_pairwise(
-            run_name="v2_final_civ24",
+        civ_key = f"v2{tag_sfx}_final_civ24"
+        kn_key = f"v2{tag_sfx}_final_knowledge24"
+        summary[civ_key] = eval_with_extra_pairwise(
+            run_name=civ_key,
             prompts_path=prompts_civ,
-            out_dir=eval_root / "v2_final_civ24",
+            out_dir=eval_root / civ_key,
             primary_anchor=anchor_nova,
             secondary_anchor=anchor_silv,
             secondary_name="silv_la2b",
@@ -486,10 +541,11 @@ def main() -> None:
             eval_bs=eval_bs,
             cache_db=eval_cache_db,
         )
-        summary["v2_final_knowledge24"] = eval_with_extra_pairwise(
-            run_name="v2_final_knowledge24",
+        summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+        summary[kn_key] = eval_with_extra_pairwise(
+            run_name=kn_key,
             prompts_path=prompts_kn,
-            out_dir=eval_root / "v2_final_knowledge24",
+            out_dir=eval_root / kn_key,
             primary_anchor=anchor_kn_silv,
             secondary_anchor=drive_root / "eval" / "knowledge_final_v1",
             secondary_name="gem_v1",
@@ -499,7 +555,7 @@ def main() -> None:
             eval_bs=eval_bs,
             cache_db=eval_cache_db,
         )
-        summary["v2_base_used"] = str(prev_ckpt) if prev_ckpt else "none"
+        summary[f"v2{tag_sfx}_base_used"] = str(prev_ckpt) if prev_ckpt else "none"
         summary_path.write_text(json.dumps(summary, indent=2), encoding="utf-8")
         print(f"\n[v2] Final summary saved to {summary_path}", flush=True)
 

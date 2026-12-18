@@ -138,6 +138,12 @@ def main() -> None:
     parser.add_argument("--min-group-std", type=float, default=0.03)
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument(
+        "--sync-every",
+        type=int,
+        default=25,
+        help="Close & reopen nft_rollouts.jsonl every N newly processed prompts so Drive FUSE flushes safely",
+    )
     args = parser.parse_args()
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -145,6 +151,7 @@ def main() -> None:
     img_root = out_dir / "rollouts"
     img_root.mkdir(parents=True, exist_ok=True)
     jsonl_path = out_dir / "nft_rollouts.jsonl"
+    skipped_path = out_dir / "nft_rollouts_skipped.txt"
 
     prompts: List[Dict[str, Any]] = json.loads(Path(args.prompts).read_text(encoding="utf-8"))
     if args.limit > 0:
@@ -155,6 +162,26 @@ def main() -> None:
         for line in jsonl_path.read_text(encoding="utf-8").splitlines():
             if line.strip():
                 done_ids.add(json.loads(line)["prompt_id"])
+    skipped_ids = set()
+    if skipped_path.exists():
+        skipped_ids = {l.strip() for l in skipped_path.read_text(encoding="utf-8").splitlines() if l.strip()}
+
+    def _record_skipped(pid: str, reason: str) -> None:
+        if pid in skipped_ids:
+            return
+        skipped_ids.add(pid)
+        with skipped_path.open("a", encoding="utf-8") as fs:
+            fs.write(f"{pid}\n")
+        print(f"  [Skip] {pid}: {reason} (recorded in {skipped_path.name})", flush=True)
+
+    pending_count = sum(1 for it in prompts if it["id"] not in done_ids and it["id"] not in skipped_ids)
+    print(
+        f"[Rollouts] target={len(prompts)} | done={len(done_ids)} | skipped={len(skipped_ids)} | pending={pending_count}",
+        flush=True,
+    )
+    if pending_count == 0:
+        print(f"[Rollouts] All {len(prompts)} prompts already processed — skipping pipeline load.", flush=True)
+        return
 
     pipe = load_anima_pipeline(
         model_id=args.model_id,
@@ -178,11 +205,13 @@ def main() -> None:
     cfg_schedule = [4.0, 4.5, 5.0, 3.8, 4.4, 4.8]
     total_written = 0
     total_c2f_accepted = 0
+    processed_since_sync = 0
 
-    with jsonl_path.open("a", encoding="utf-8") as f_out:
+    f_out = jsonl_path.open("a", encoding="utf-8")
+    try:
         for idx, item in enumerate(prompts, 1):
             pid = item["id"]
-            if pid in done_ids:
+            if pid in done_ids or pid in skipped_ids:
                 continue
 
             coarse_prompt = item["prompt"]
@@ -191,15 +220,19 @@ def main() -> None:
             p_dir = img_root / pid
             p_dir.mkdir(parents=True, exist_ok=True)
 
-            # C2F: half coarse prompts, half fine-grained Hydrogen expansions
+            rollout_paths: List[Path] = [p_dir / f"k{k}.png" for k in range(args.k_rollouts)]
+            missing_ks = [k for k, rp in enumerate(rollout_paths) if not rp.exists()]
+
+            # C2F: half coarse prompts, half fine-grained Hydrogen expansions (skip Hydrogen if all PNGs already exist)
             n_coarse = args.k_rollouts // 2 if args.c2f_explore else args.k_rollouts
             n_fine = args.k_rollouts - n_coarse
             gen_prompts = [coarse_prompt] * n_coarse
             if n_fine > 0:
-                gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key)
+                if missing_ks:
+                    gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key)
+                else:
+                    gen_prompts += [coarse_prompt] * n_fine
 
-            rollout_paths: List[Path] = [p_dir / f"k{k}.png" for k in range(args.k_rollouts)]
-            missing_ks = [k for k, rp in enumerate(rollout_paths) if not rp.exists()]
             t0 = time.time()
             # Generate missing rollouts in parallel GPU batches (up to K=6 in 1 forward pass!)
             for b_start in range(0, len(missing_ks), args.batch_size):
@@ -233,6 +266,7 @@ def main() -> None:
 
             valid_indices = [k for k, s in enumerate(scores) if s is not None]
             if len(valid_indices) < 2:
+                _record_skipped(pid, f"only {len(valid_indices)} valid scores")
                 continue
 
             # C2F Dual Reward Gates for fine-expanded trajectories (k >= n_coarse)
@@ -259,6 +293,7 @@ def main() -> None:
                         total_c2f_accepted += 1
 
             if len(kept_indices) < 2:
+                _record_skipped(pid, f"only {len(kept_indices)} kept after C2F gates")
                 continue
 
             raw_rewards = [scores[k].composite_reward for k in kept_indices]
@@ -277,6 +312,7 @@ def main() -> None:
             mean_r = sum(raw_rewards) / len(raw_rewards)
             std_r = math.sqrt(sum((x - mean_r) ** 2 for x in raw_rewards) / len(raw_rewards))
             if std_r < args.min_group_std:
+                _record_skipped(pid, f"low group std={std_r:.4f} < {args.min_group_std}")
                 continue
 
             nft_rs = normalize_group_nft_rewards(raw_rewards, p25ds)
@@ -301,12 +337,20 @@ def main() -> None:
                 f_out.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 total_written += 1
             f_out.flush()
+            processed_since_sync += 1
+            if args.sync_every > 0 and processed_since_sync >= args.sync_every:
+                f_out.close()
+                f_out = jsonl_path.open("a", encoding="utf-8")
+                processed_since_sync = 0
+                print(f"  [Sync] Closed & reopened {jsonl_path.name} ({total_written:,} rows written this session)", flush=True)
             c2f_in_group = sum(1 for k in kept_indices if k >= n_coarse)
             print(
                 f"[{idx}/{len(prompts)}] {pid}: +{len(kept_indices)} NFT rollouts (C2F kept={c2f_in_group}/{n_fine}) | "
                 f"raw=[{min(raw_rewards):+.2f}..{max(raw_rewards):+.2f}] | {time.time()-t0:.1f}s",
                 flush=True,
             )
+    finally:
+        f_out.close()
 
     reward_engine.close()
     print(
