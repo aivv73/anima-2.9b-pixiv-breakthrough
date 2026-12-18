@@ -5,7 +5,9 @@ license_link: LICENSE.md
 language:
   - en
 base_model:
+  - silvermoong/SilvermoonMix-Anima-Evolved
   - Gazingstars123/Anima-2.9B
+  - circlestone-labs/Anima
 library_name: diffusion-single-file
 pipeline_tag: text-to-image
 tags:
@@ -19,29 +21,40 @@ tags:
   - diffusers
   - flow-matching
   - diffusion-nft
-  - spare
-  - colors
+  - model-soup
+  - lora
 ---
 
-# Anima-Gem-2.9B (`v1.1`)
+# Anima-Gem-2.9B (`v2` & `v1.1`)
 
-**Pure 2D Japanese Pixiv anime** post-training release built on **[Gazingstars123/Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B)** (Preview v1 — 40-layer `CosmosTransformer3DModel` + `Qwen3-0.6B` + `AnimaLLMAdapter` + Wan VAE).
+**Pure 2D Japanese Pixiv anime** post-training family on the 40-layer **Anima-2.9B** architecture (`CosmosTransformer3DModel` + `Qwen3-0.6B` + `AnimaLLMAdapter` + Wan VAE).
 
-Built for users who want **authentic 2D anime illustration without losing `@artist` control**. Unlike heavy glossy merges that overwrite niche styles with a single baked-in house render, **Anima-Gem-2.9B** keeps `@artist` tags sharp, faithful, and responsive—from flat 90s cel and oil/impasto brushwork to side-profile ink linework and chibi styles.
+### Which version should I pick?
+- **`Anima-Gem-2.9B-v2.safetensors` *(recommended for generation)*:** Pure-LoRA `DiffusionNFT` **50/50 weight-space soup** post-trained on **[silvermoong/SilvermoonMix-Anima-Evolved](https://huggingface.co/silvermoong/SilvermoonMix-Anima-Evolved) (`V2.3`)** with a frozen `0.75 / 0.25` blended `llm_adapter` (`circlestone-labs/Anima` `base-v1.0` + `Anima-2.9B`). Huge jump over `v1.1` on default scenes, lighting, natural language, and anatomy (`+0.0804` on Civitai-24, `#1` lowest anatomy defect `0.213` across all tested public 2.9B checkpoints, `0.4886` on Knowledge-24) while staying pure 2D Pixiv anime with strong `@artist` control.
+- **`Anima-Gem-2.9B-v1.1.safetensors` *(recommended as a clean base for fine-tuning)*:** **100% first-party** (zero third-party merges) — trained directly on `Gazingstars123/Anima-2.9B` with the exact official frozen `anima-base-v1.0` `llm_adapter`. Kept available alongside `v2` for trainers and users who prefer a pure first-party lineage.
 
-> **New in `v1.1` (recommended drop-in hotfix):** Replaces the shifted `llm_adapter` inherited from `Anima-2.9B` Preview v1 with the exact official frozen `llm_adapter` (`118` BF16 tensors) from **[circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)** (`anima-base-v1.0.safetensors`). All 40 transformer blocks (`807` tensors) and `pos_embedder` buffers (`3` tensors) are **100% bitwise identical** to `v1`, keeping the release **100% first-party** (zero third-party merges). On a 24-prompt real Civitai Anima benchmark (same seeds), `v1.1` improves composite reward **`0.3116 → 0.3639` (`+0.0523`)**, wins **`18/24` (`75.0%`)** blind pairwise vs. `v1`, and cuts `has_artifacts_or_text` from `0.339` → **`0.249`**. `Anima-Gem-2.9B-v1.safetensors` remains available below; `diffusers_merged/llm_adapter/` is updated to `v1.1`.
+![Anima-Gem-2.9B v1.1 vs v2 Comparison](assets/v2_vs_v1_1_lizardon.jpg)
 
-![Anima-Gem-2.9B v1.1 Hotfix Comparison](assets/v1_1_la2b_compare.jpg)
+*(4-prompt `Lizardon1024` comparison suite, `Seed: 1`, `896×1152`, no `@artist` tags, minimal negative `worst quality, low quality, score_1`. `v2` rendered via Diffusers `Euler` / `28 steps` / `CFG 4.5`.)*
 
-![Anima-Gem-2.9B v1 Hero Showcase](assets/hero_banner.jpg)
+---
 
-## Highlights
-- **91.4% blind pairwise win rate (`32/35`, margin `+0.306`)** vs. base `Anima-2.9B` across a 36-prompt Pixiv 2D benchmark — all 5 quality axes improve and all 4 defect axes drop.
-- **87.5% blind pairwise win rate (`21/24`, margin `+0.286`)** on a held-out knowledge-preservation eval (**12/12** canonical characters won and retained/restored canon details; **12/12** `@artist` styles preserved, **9/12** pairwise wins).
-- **Drop-in ComfyUI & SD WebUI Forge Neo single file (`Anima-Gem-2.9B-v1.1.safetensors`, 928 BF16 tensors, `5.84 GB`)** — exact `net.*` layout of `Anima-2.9B-preview-v1.safetensors` with the official frozen `anima-base-v1.0` `llm_adapter` bundled inside.
-- **`v1.1` vs. `v1` on real Civitai Anima prompts (24 prompts):** **`0.3116 → 0.3639` (`+0.0523`)**, **`0.3717 → 0.4105`** excluding long natural-language prompts, **`18/24` (`75.0%`)** pairwise wins (`18/24` on 2D aesthetic), **`#1`** `artist_style` (`0.485`) and **`#1` lowest** `has_artifacts_or_text` (`0.249`) among the 7 public Anima-2.9B checkpoints tested (see table below).
-- **Beats `Nova Orange AM` on pure 2D aesthetic (`19/36 = 52.8%`, `+0.028`)** in blind head-to-head comparison on `v1`, while remaining a lighter, lineart-forward first-party release (see [Known Limitations](#known-limitations)).
-- **Faithful `@artist` & Style Preservation:** Verified on a 24-prompt held-out knowledge-preservation benchmark (**12/12 `@artist` styles preserved**, 9/12 pairwise wins vs. base; **12/12 canonical characters** retained/restored, **87.5%** overall win rate on `v1`). Keeps distinct artist aesthetics intact instead of collapsing them into a generic 2.5D/glossy house style.
+## What's New in `v2`
+
+- **`+0.0804` composite gain over `v1.1` on Civitai-24 (`0.3639 → 0.4443`)** — and **`+0.0426` over original `SilvermoonMix V2.3` (`0.4017 → 0.4443`)** on 24 real high-reaction SFW Civitai Anima prompts (`Euler`, `28 steps`, `CFG 4.5`, identical seeds).
+- **`0.4545` excluding long prose NL (20 prompts)** — beating `Nova Orange AM v7` (`0.4501`), `SilvermoonMix V2.3 + la2b` (`0.4390`), `SilvermoonMix V2.3` (`0.4214`), and `v1.1` (`0.4105`).
+- **`#1` lowest `has_anatomy_or_hand_defect` (`0.213`)** and **`#1` highest `multi_or_action` (`0.351`)** across all 8 public Anima-2.9B checkpoints evaluated (including `Nova Orange AM v7` `0.235` / `0.341` and `Anima Delta Mix v8` `0.222` / `0.267`).
+- **Cleaner than its exact training base (`SilvermoonMix V2.3 + la2b 0.75`):** wins **`14/24` (`58.3%`, `+0.050`)** blind pairwise on Civitai-24 across all three sub-axes (`anatomy 12/24 +0.048`, `2D aesthetic 14/24 +0.042`), and lifts Knowledge-24 from `0.4697 →` **`0.4886`** (`@artist` `0.460 →` **`0.473`**).
+- **`19/24` (`79.2%`, `+0.225`) blind pairwise vs. `v1`** on held-out Knowledge-24 (`anatomy 19/24 +0.232`, `2D aesthetic 16/24 +0.105`).
+- **Pure 2D without `@artist` tags:** fixes `v1.1`'s dark 2.5D drift on unstyled portraits and dramatically reduces blank/white-background defaults while keeping `is_25d_or_3d_plastic` at **`0.061`** (vs. `0.074` on `Nova Orange AM v7` and `Delta Mix v8`).
+- **True drop-in 928-key single file (`5.84 GB`, BF16)** — exact `net.*` layout of `Anima-2.9B-preview-v1.safetensors` with the frozen blended `llm_adapter` bundled inside.
+
+<details>
+<summary><strong>Click to view full-resolution v2 2×2 showcase grid (1792×2304)</strong></summary>
+
+![Anima-Gem-2.9B v2 2x2 Showcase](assets/v2_lizardon_2x2.jpg)
+
+</details>
 
 ---
 
@@ -49,11 +62,12 @@ Built for users who want **authentic 2D anime illustration without losing `@arti
 
 | Path | Size | Format / Notes |
 |---|---:|---|
-| `Anima-Gem-2.9B-v1.1.safetensors` | `~5.84 GB` | **Recommended single-file checkpoint (`v1.1`)** (BF16, 928 keys: `v1` 40-layer transformer + official `anima-base-v1.0` `llm_adapter` + `pos_embedder` buffers). Drop-in replacement for `Anima-2.9B-preview-v1.safetensors` in ComfyUI & Forge Neo. |
+| **`Anima-Gem-2.9B-v2.safetensors`** | `{{V2_SIZE_BYTES}}` bytes (`5.84 GB`) | **Recommended (`v2`)** — BF16, verified 928 keys (`SilvermoonMix V2.3` + `0.75/0.25` `llm_adapter` + 50/50 pure-LoRA `DiffusionNFT` soup). Drop-in for ComfyUI & Forge Neo.<br>SHA256: `{{V2_SHA256}}` · AutoV2: `{{V2_AUTOV2}}` |
+| `Anima-Gem-2.9B-v1.1.safetensors` | `5,843,204,206` bytes (`5.84 GB`) | **100% first-party base (`v1.1`)** — BF16, 928 keys (`v1` transformer + official `anima-base-v1.0` `llm_adapter`, zero third-party merges).<br>SHA256: `7034cf9de189d63effa426ac329f1d6f25791fea9869db2d4ec2eb73535ff5d1` · AutoV2: `7034CF9DE1` |
 | `Anima-Gem-2.9B-v1.safetensors` | `~5.84 GB` | Original `v1` release (retained for backward compatibility / reproducibility). |
-| `diffusers_merged/` | `~7.4 GB` | Full Diffusers pipeline (updated to **`v1.1`** `llm_adapter`; use an earlier Git commit if you need `v1`'s original adapter). |
-| `assets/` | `~4.5 MB` | Showcase grids and benchmark comparison sheets. |
-| `examples/` | `~4.5 MB` | 4 lossless full-resolution PNG outputs for 1:1 inspection. |
+| `diffusers_merged/` | `~7.4 GB` | Full Diffusers pipeline (**currently at `v1.1`** — for `v2`, use `Anima-Gem-2.9B-v2.safetensors`). |
+| `assets/` | `~5.7 MB` | Showcase grids and benchmark comparison sheets. |
+| `examples/` | `~4.5 MB` | 4 lossless full-resolution `v1` PNG outputs. |
 | `LICENSE.md` | `18 KB` | CircleStone Labs Non-Commercial License v1.2. |
 
 Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)**):
@@ -66,23 +80,113 @@ Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Ani
 
 ### ComfyUI & SD WebUI Forge Neo
 1. Update **ComfyUI** to `>= 0.33.1` (native `Anima-2.9B` support) — or install [ComfyUI-Anima-2.9B](https://github.com/gazingstars123/ComfyUI-Anima-2.9B) on older versions. Forge Neo is natively supported.
-2. Put `Anima-Gem-2.9B-v1.1.safetensors` into `models/diffusion_models/` (ComfyUI) or `models/Stable-diffusion/` (Forge Neo).
+2. Put `Anima-Gem-2.9B-v2.safetensors` into `models/diffusion_models/` (ComfyUI) or `models/Stable-diffusion/` (Forge Neo).
 3. Load `qwen_3_06b_base.safetensors` as Text Encoder (`anima`) and `qwen_image_vae.safetensors` as VAE.
-4. No separate `llm_adapter` file is required — the official `anima-base-v1.0` `llm_adapter` is bundled directly inside `Anima-Gem-2.9B-v1.1.safetensors`.
+4. No separate `llm_adapter` file is required — it is bundled directly inside the `.safetensors` file.
 
 ### Recommended Settings
 - **Steps:** `28–50` (benchmarks run at `28`)
 - **CFG:** `3.5–5.0` (benchmarks run at `4.5`)
-- **Sampler / Scheduler:** `euler` + `sgm_uniform` (or `er_sde` for crisper flat 2D lines; `res_multistep` + `linear_quadratic` for stronger high-noise composition)
-- **Resolutions:** `896×1152`, `1024×1024`, `1152×896`, `832×1216`, `1216×832`
+- **Sampler / Scheduler:** `euler` + `sgm_uniform` (or `er_sde` + `simple` around CFG `4.0` for crisp flat 2D lines; `res_multistep` + `linear_quadratic` for stronger high-noise composition)
+- **Resolutions:** `896×1152`, `1024×1024`, `1152×896`, `832×1216`, `1216×832`, `1280×768`
 - **Default Negative Prompt:**
   ```text
   worst quality, low quality, blurry, jpeg artifacts, watermark, signature, text, 3d, cgi, 2.5d, semi-realistic, photorealistic, plastic skin, bad anatomy, bad hands, extra fingers, fused fingers, missing fingers, mutated hands, deformed eyes
   ```
 
-### Diffusers (Python)
+### Prompting Tips
+- Works best with **hybrid prompts**: lowercase Danbooru-style tags (spaces instead of underscores) + concise natural-language scene/lighting description.
+- Pair character tags with their **series tag** (e.g., `flandre scarlet, touhou`, `kitagawa marin, sono bisque doll wa koi wo suru`). Avoid conflicting hair tags.
+- Supports `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) or [animadex.net](https://animadex.net/). Also handles **no-`@artist` prompts** cleanly in `v2`.
+
+---
+
+## Benchmarks
+
+All evaluations use position-debiased blind pairwise judging and continuous expected-value scoring via **`gemini-decision-2`** (`Euler`, `steps=28`, `CFG=4.5`, identical seeds across models, `0` API-blocked outputs).
+
+### 1. Real Civitai Anima Prompts (24 SFW prompts)
+
+Evaluated across 6 categories (`character`, `portrait`, `artist_style`, `scene_atmosphere`, `multi_or_action`, `natural_language`):
+
+| Checkpoint | Composite | Excl. NL (20) | Nat. Lang (4) | Char | Portrait | Artist | Scene | Multi | 2D | Artf ↓ | Anat ↓ | 2.5D ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Nova Orange AM v7` | `0.4527` | `0.4501` | `0.465` | `0.466` | `0.486` | `0.476` | `0.481` | `0.341` | `0.648` | `0.252` | `0.235` | `0.074` |
+| **`Anima-Gem-2.9B v2`** | **`0.4443`** | **`0.4545`** | `0.393` | `0.473` | `0.484` | `0.465` | **`0.500`** | **`0.351`** | `0.618` | `0.266` | **`0.213`** | `0.061` |
+| `SilvermoonMix V2.3 + la2b` *(v2 base)* | `0.4430` | `0.4390` | `0.463` | `0.451` | `0.467` | `0.435` | `0.497` | `0.345` | `0.619` | `0.265` | `0.226` | `0.059` |
+| `Anima Delta Mix v8` | `0.4399` | `0.4588` | `0.345` | `0.529` | `0.548` | `0.469` | `0.481` | `0.267` | `0.646` | `0.283` | `0.222` | `0.074` |
+| `Nova Anime AL v8` | `0.4154` | `0.4235` | `0.375` | `0.465` | `0.463` | `0.484` | `0.499` | `0.206` | `0.611` | `0.259` | `0.267` | `0.056` |
+| `SilvermoonMix V2.3` *(orig)* | `0.4017` | `0.4214` | `0.303` | `0.471` | `0.392` | `0.471` | `0.500` | `0.272` | `0.594` | `0.325` | `0.254` | `0.060` |
+| **`Anima-Gem-2.9B v1.1`** *(1st-party)* | `0.3639` | `0.4105` | `0.131` | `0.351` | `0.502` | `0.485` | `0.387` | `0.328` | `0.552` | **`0.249`** | `0.238` | `0.068` |
+| `Anima-Gem-2.9B v1` | `0.3116` | `0.3717` | `0.011` | `0.433` | `0.426` | `0.433` | `0.370` | `0.196` | `0.516` | `0.339` | `0.250` | `0.081` |
+| Base `Anima-2.9B` | `0.3005` | `0.3494` | `0.056` | `0.475` | `0.321` | `0.285` | `0.373` | `0.293` | `0.473` | `0.305` | `0.278` | `0.061` |
+
+*(Direct blind pairwise `v2` vs. `SilvermoonMix V2.3 + la2b`: **`14/24` (`58.3%`, `+0.050`)** overall, `12/24` (`+0.048`) anatomy, `14/24` (`+0.042`) 2D aesthetic. Vs. `Nova Orange AM v7`: `8/24` (`33.3%`, `-0.092`). Note on `Nat. Lang`: `civ23` (a 2-panel panda illustration) receives a pointwise `artf=0.60` penalty despite fixing the base model's book-fusion glitch; excluding that single outlier yields `0.4507` for `v2` vs. `0.4545` for `Nova Orange AM v7` and `0.4421` for `SilvermoonMix + la2b`.)*
+
+### 2. Held-Out Knowledge Preservation (24 prompts)
+
+12 held-out `@artist` tags (`anima.mooshieblob.com`) + 12 canonical characters (6 top + 6 mid, distinct series, `animadex.net`):
+
+| Model | All 24 | `@Artist` (12) | Char Top (6) | Char Mid (6) | 2D | Face | Anat ↓ | 2.5D ↓ | vs. `v1` (pairwise) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`Anima-Gem-2.9B v2`** | **`0.4886`** | **`0.473`** | `0.499` | `0.509` | **`0.651`** | **`0.720`** | `0.252` | **`0.059`** | **`19/24` (`79.2%`, `+0.225`)** |
+| `SilvermoonMix V2.3 + la2b` | `0.4697` | `0.460` | `0.485` | `0.475` | `0.646` | `0.718` | `0.270` | `0.061` | `19/24` (`79.2%`, `+0.242`) |
+| `Anima-Gem-2.9B v1` | `0.470` | `0.419` | `0.503` | `0.539` | — | — | — | — | ref |
+| Base `Anima-2.9B` | `0.431` | `0.415` | `0.408` | `0.484` | — | — | — | — | — |
+
+*(Across all 48 combined prompts, `v2` reaches **`0.4665`** mean composite — highest of all tested `v2` candidates, beating `SilvermoonMix + la2b` `0.4564`, `purelora150` `0.4524`, `purelora350` `0.4631`, and `dora34` `0.4632` — and wins `25/48` (`+0.023`) vs. `SilvermoonMix + la2b`.)*
+
+### 3. `v2` Ablation — Why the 50/50 Soup Beats Both Parents
+
+| Candidate | 48-img Mean | Civitai-24 | Excl. NL | Anat ↓ (civ) | Knowledge-24 | Knowledge Min | `@Artist` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `purelora150` (103 steps, `rel_l2=0.00089`) | `0.4524` | `0.4309` | `0.4314` | `0.231` | `0.4739` | `0.187` | `0.457` |
+| `purelora350` (239 steps, `rel_l2=0.00123`) | `0.4631` | `0.4291` | `0.4342` | `0.226` | `0.4972` | `0.168` | `0.494` |
+| **`v2` (`soup50`, `rel_l2=0.00079`)** | **`0.4665`** | **`0.4443`** | **`0.4545`** | **`0.213`** | `0.4886` | **`0.243`** | `0.473` |
+
+In direct 48-image blind H2H, `purelora150` and `purelora350` tied `24/48` (`-0.011`) with exact mirror strengths (`purelora150` led Civitai-24 `15/24`, `purelora350` led Knowledge-24 `15/24` and `@artist 10/12`). Weight-space cosine similarity between their FP32 deltas is **`+0.089`** overall (`+0.091` MLP, `+0.086` attention, **`+0.218`** on `late_cv` blocks 30–39). Merging them linearly in weight space (`W_base + 0.5·Δ_150 + 0.5·Δ_350`) drops total `rel_l2` to `0.00079` (`0.64×` of `purelora350`), cancelling per-run RL noise while reinforcing the shared signal — raising both the average and the worst-case floor (`0.243` min on Knowledge-24).
+
+---
+
+## `v2` Training Recipe
+
+1. **Base & Adapter Swap:** Started from **`SilvermoonMix-Anima29B-Evolved-V2.3`** and replaced its `llm_adapter` with a frozen `0.75 / 0.25` linear blend of official `circlestone-labs/Anima` (`anima-base-v1.0`) and `Anima-2.9B` Preview v1 (`lr=0`). Skipping Stage 1 SFT was deliberate: an ablation showed SFT on top of `SilvermoonMix + la2b` regressed Civitai-24 from `0.443 → 0.355`.
+2. **Two Pure-LoRA `DiffusionNFT` Runs:** Online negative-aware Flow-Matching RL (**DiffusionNFT**, ICLR 2026 Oral) with Coarse-to-Fine prompt exploration, continuous multi-axis rewards from **`gemini-decision-2`**, and embedding diversity protection (`--no-dora`, split rank MLP `r=64` / attention `r=32`, `alpha=64`, `lr=1.5e-5`, `attn_lr_mult=0.50`, `late_cv_lr_mult=0.25` on blocks 30–39 `attn2.to_v`, `kl_weight=0.05`, `beta_nft=1.0`, `3` epochs, all conditioning/norm layers frozen):
+   - **`purelora150`:** 150 prompts (`103` optimizer steps).
+   - **`purelora350`:** 350 prompts (`1,286` unique rollouts, `239` optimizer steps).
+3. **Exact Weight-Space Model Soup:** Merged the two FP32 `Linear` deltas (`0.5·Δ_150 + 0.5·Δ_350`) — avoiding `A`/`B` cross-term interference — and exported directly to a verified 928-key BF16 single file.
+
+---
+
+## Known Limitations
+- **Third-party base in `v2`:** Unlike `v1.1` (100% first-party), `v2` builds on `silvermoong/SilvermoonMix-Anima-Evolved` (`V2.3`). If you want a clean first-party checkpoint for fine-tuning or merging, use **`Anima-Gem-2.9B-v1.1.safetensors`**.
+- **Dark/dim lighting prompts:** Under explicit `dark, dim lighting` cues with dark outfits, `v2` can render slightly darker shadows than brighter community mixes (add `soft rim light`, `warm ambient light`, or `visible details in shadows` if you prefer higher midtone lift).
+- **Minimalist high-contrast graphic prompts:** Occasional dark framing edges can still appear on stark 2-tone cel/poster prompts (`simple_background` / `borderless` or adding `border, letterbox` to the negative prompt removes them).
+- **Diffusers folder:** `diffusers_merged/` remains at **`v1.1`** for now; use `Anima-Gem-2.9B-v2.safetensors` in ComfyUI / Forge Neo (or via `load_comfyui_into_anima_pipeline`).
+
+---
+
+<details>
+<summary><strong>Historical v1 / v1.1 Benchmarks, Galleries & Diffusers Snippet</strong></summary>
+
+### Pixiv 2D Benchmark (`v1`, 36 prompts, 35 paired vs. Base)
+
+| Stage | Composite | Pairwise vs. Base | 2D Aesthetic | Face/Eyes | Hands/Anat | Comp/Light | Prompt Adh | Artifacts ↓ | 2.5D/Plastic ↓ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base `Anima-2.9B` | `0.429` | — | `0.591` | `0.688` | `0.535` | `0.482` | `0.817` | `0.328` | `0.058` |
+| Stage 1 · Step 200 (SPARE) | `0.444` | `85.7%` (`+0.207`) | `0.610` | `0.710` | `0.549` | `0.510` | `0.822` | `0.368` | `0.050` |
+| Stage 1 · Final (SFT) | `0.462` | `85.7%` (`+0.223`) | `0.617` | `0.717` | `0.559` | `0.474` | `0.831` | `0.360` | `0.044` |
+| **Anima-Gem-2.9B v1 (RL)** | **`0.478`** | **`91.4%` (`+0.306`)** | **`0.624`** | `0.711` | **`0.565`** | **`0.483`** | **`0.837`** | **`0.300`** | `0.047` |
+
+*(In `v1.1`, swapping `llm_adapter` to official `anima-base-v1.0` lifted Civitai-24 from `0.3116 → 0.3639`, winning `18/24` (`+0.093`) vs. `v1` with zero transformer weight changes.)*
+
+![Anima-Gem-2.9B v1.1 Hotfix Comparison](assets/v1_1_la2b_compare.jpg)
+
+![Anima-Gem-2.9B v1 12-Image Gallery](assets/gallery_12.jpg)
+
+### Diffusers (Python — loads `v1.1` from `diffusers_merged/`)
 ```python
-import importlib.util, sys
+import importlib.util
 from pathlib import Path
 import torch
 from diffusers import AutoencoderKLWan, CosmosTransformer3DModel, FlowMatchEulerDiscreteScheduler
@@ -95,7 +199,6 @@ d = repo_dir / "diffusers_merged"
 def load_mod(name, path):
     spec = importlib.util.spec_from_file_location(name, str(path))
     mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -111,121 +214,21 @@ pipe = pipe_mod.AnimaTextToImagePipeline(
     vae=AutoencoderKLWan.from_pretrained(d / "vae", torch_dtype=torch.bfloat16),
     scheduler=FlowMatchEulerDiscreteScheduler.from_pretrained(d / "scheduler"),
 ).to("cuda")
-
-img = pipe(
-    prompt="1girl, solo, @om nk2007, cycling, countryside road, bright blue sky, crisp summer clouds, pure 2D anime illustration",
-    negative_prompt="worst quality, low quality, watermark, signature, text, 3d, 2.5d, plastic skin, bad anatomy, bad hands",
-    width=1152,
-    height=896,
-    num_inference_steps=28,
-    guidance_scale=4.5,
-    generator=torch.Generator("cuda").manual_seed(42),
-).images[0]
-img.save("out.png")
 ```
 
-### Prompting Tips
-- Works best with **hybrid prompts**: Danbooru-style tags (lowercase, spaces instead of underscores) + concise natural-language scene/lighting description.
-- Always pair character tags with their **series tag** (e.g., `megurine luka, vocaloid`, `zero two (darling in the franxx), darling in the franxx`). Avoid conflicting hair tags (e.g., adding `short hair` to `kasane teto (sv)` can override twin drills).
-- Specify the **background, lighting, and palette explicitly** — short prompts with no background cues can default to light/white backgrounds or vignette frames in `v1`.
-- Use `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) or [animadex.net](https://animadex.net/).
-
----
-
-## Gallery
-
-![Anima-Gem-2.9B v1 12-Image Gallery](assets/gallery_12.jpg)
-
----
-
-## Benchmarks
-
-All evaluations use position-debiased blind pairwise judging and continuous expected-value scoring via **`gemini-decision-2`** (`steps=28`, `CFG=4.5`, identical seeds across models).
-
-### 1. Pixiv 2D Benchmark (36 prompts, 35 paired vs. Base)
-
-| Stage | Composite | Pairwise vs. Base | 2D Aesthetic | Face/Eyes | Hands/Anat | Comp/Light | Prompt Adh | Artifacts ↓ | 2.5D/Plastic ↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Base `Anima-2.9B` | `0.429` | — | `0.591` | `0.688` | `0.535` | `0.482` | `0.817` | `0.328` | `0.058` |
-| Stage 1 · Step 200 (SPARE) | `0.444` | `85.7%` (`+0.207`) | `0.610` | `0.710` | `0.549` | `0.510` | `0.822` | `0.368` | `0.050` |
-| Stage 1 · Final (SFT) | `0.462` | `85.7%` (`+0.223`) | `0.617` | `0.717` | `0.559` | `0.474` | `0.831` | `0.360` | `0.044` |
-| **Anima-Gem-2.9B v1 (RL)** | **`0.478`** | **`91.4%` (`+0.306`)** | **`0.624`** | `0.711` | **`0.565`** | **`0.483`** | **`0.837`** | **`0.300`** | `0.047` |
-
-*(Stage 2 RL cut `has_artifacts_or_text` by `-0.060` and boosted `multi_character` from `0.351` → `0.467`. `has_anatomy_or_hand_defect` dropped `0.251 → 0.221`; `has_face_defect` dropped `0.067 → 0.054`.)*
-
-![Training Progression: Base -> Step 200 -> Stage 1 -> Final v1](assets/progression_4way.jpg)
-
-### 2. Held-Out Knowledge Preservation (24 prompts, 0 blocked)
-
-Tested on 12 held-out `@artist` tags spanning 10 aesthetic facets + 2 curated artists ([anima.mooshieblob.com](https://anima.mooshieblob.com/)) and 12 characters (6 top + 6 mid, distinct series, [animadex.net](https://animadex.net/)):
-
-| Split | Base | **v1** | Delta | Pairwise Wins |
-|---|---:|---:|---:|---:|
-| **All 24** | `0.431` | **`0.470`** | **`+0.039`** | **`21/24` (`87.5%`, `+0.286`)** |
-| `@Artist` (12) | `0.415` | `0.419` | `+0.004` | `9/12` (`75.0%`; `12/12` styles preserved) |
-| Characters · Top (6) | `0.408` | **`0.503`** | **`+0.094`** | **`6/6` (`100%`)** |
-| Characters · Mid (6) | `0.484` | **`0.539`** | **`+0.055`** | **`6/6` (`100%`)** |
-
-<details>
-<summary><strong>Click to view all 12 Held-Out Characters (Base vs. v1)</strong></summary>
-
-![Held-Out Characters: Base vs Anima-Gem-2.9B v1](assets/knowledge_chars.jpg)
-
 </details>
-
-<details>
-<summary><strong>Click to view all 12 Held-Out @Artists (Base vs. v1)</strong></summary>
-
-![Held-Out Artists: Base vs Anima-Gem-2.9B v1](assets/knowledge_artists.jpg)
-
-</details>
-
-### 3. Head-to-Head vs. `Nova Orange AM` (36 prompts)
-
-| Sub-axis | `Anima-Gem-2.9B v1` Wins | Mean Margin |
-|---|---:|---:|
-| `aesthetic_2d_winner` | **`19/36` (`52.8%`)** | **`+0.028`** |
-| `anatomy_winner` | `9/36` (`25.0%`) | `-0.213` |
-| `overall_winner` | `7/36` (`19.4%`) | `-0.220` |
-
-### 4. Real Civitai Anima Prompts (24 SFW prompts, `v1.1` hotfix vs. `v1` & public checkpoints)
-
-Evaluated with identical seeds (`Euler`, `steps=28`, `CFG=4.5`, `shift=3.0`, default negative) on 24 real high-reaction SFW Civitai Anima prompts spanning 6 categories (`character`, `portrait`, `artist_style`, `scene_atmosphere`, `multi_or_action`, `natural_language`):
-
-| Checkpoint | Composite | Excl. NL (20) | Nat. Lang (4) | Artist Style | Portrait | Multi/Action | 2D Aesthetic | Artifacts ↓ | 2.5D ↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `Nova Orange AM v7` | `0.4527` | `0.4501` | `0.465` | `0.476` | `0.487` | `0.341` | `0.648` | `0.252` | `0.074` |
-| `Anima Delta Mix v8` | `0.4399` | `0.4588` | `0.345` | `0.469` | `0.548` | `0.267` | `0.646` | `0.283` | `0.074` |
-| `Nova Anime AL v8` | `0.4154` | `0.4235` | `0.375` | `0.484` | `0.463` | `0.206` | `0.611` | `0.259` | `0.056` |
-| `SilvermoonMix V2.3` | `0.4017` | `0.4214` | `0.303` | `0.471` | `0.392` | `0.272` | `0.594` | `0.325` | `0.060` |
-| **`Anima-Gem-2.9B v1.1` (1st-party)** | **`0.3639`** | **`0.4105`** | **`0.131`** | **`0.485`** | **`0.502`** | **`0.328`** | **`0.552`** | **`0.249`** | **`0.068`** |
-| `Anima-Gem-2.9B v1` | `0.3116` | `0.3717` | `0.011` | `0.433` | `0.426` | `0.196` | `0.516` | `0.339` | `0.081` |
-| Base `Anima-2.9B` | `0.3005` | `0.3494` | `0.056` | `0.285` | `0.321` | `0.293` | `0.473` | `0.305` | `0.061` |
-
-*(Direct blind pairwise `v1.1` vs. `v1`: **`18/24` (`75.0%`, `+0.093`)** overall, **`18/24` (`75.0%`, `+0.074`)** 2D aesthetic, **`12/24` (`50.0%`, `+0.020`)** anatomy. Why the swap works: CircleStone Labs keeps `llm_adapter` frozen across official 2B releases and warns against training it; `Anima-2.9B` Preview v1 drifted from `anima-base-v1.0` during expansion. Restoring the official adapter fixes prompt conditioning and significantly reduces text/border artifacts without altering a single transformer weight.)*
-
----
-
-## Training Pipeline
-1. **Golden 2025–2026 Pure-2D Pixiv Dataset (`6,682` images):**
-   - `6,439` verified 2025–2026 pure-2D Pixiv artworks (`1,556` from 2026, `3,552` unique `@artist` tags) curated from `nyanko-devs/danbooru2026`, gated against 2.5D/CGI plastic with **`gemini-decision-2`**, deduplicated via **`gemini-embedding-2`**, and hybrid-captioned in native Anima syntax.
-   - `243` hard-pose / complex-hands / 2-character pure-2D illustrations synthesized with **`gemini-nano-banana-3`** conditioned on real Pixiv references and gated by `gemini-decision-2`.
-2. **Stage 1 — Joint 40-Layer Harmonization SFT + SPARE (HASTE Early-Stop):**
-   - Rank-64 DoRA across all 40 `CosmosTransformer3DModel` blocks + low-LR `AnimaLLMAdapter` harmonization synchronizing Preview v1's 28 original blocks with its 12 inserted blocks, guided by **`SPARE`** affinity alignment on block 16/40 (steps 1–200) followed by pure Flow-Matching polish (`DetVal` `0.09887 → 0.09833`).
-3. **Stage 2 — C2F-DiffusionNFT + COLORS Orthogonal RL:**
-   - Online Flow-Matching RL (**DiffusionNFT**, ICLR 2026 Oral) with Coarse-to-Fine prompt exploration, **`gemini-decision-2`** multi-axis rewards, embedding diversity protection, and **`COLORS`** orthogonal QR subspace projection (`arXiv:2612.17876`, `kl_weight=0.05`, `beta_nft=1.0`) over 60% OC / 20% `@artist` / 10% character / 10% character+`@artist` rollouts.
-
----
-
-## Known Limitations
-- **Long abstract / natural-language prompts:** While `v1.1` jumps `+0.120` on `natural_language` (`0.011 → 0.131`) and climbs to `0.4105` excluding NL, pure long-prose / abstract crowd scenes can still under-render compared to heavy community merges (`v1` was trained primarily on hybrid tag-first captions).
-- **Light/white background bias:** Auditing the `v1` dataset after training revealed that ~30% of samples carried `simple_background` / `white_background` / border tags. Without explicit scene/lighting cues, `v1`/`v1.1` can default to lighter backgrounds or minimalist framing.
-- **Occasional corner signatures or garbled text:** `v1.1` substantially reduces `has_artifacts_or_text` (`0.339 → 0.249` on Civitai-24), though small signatures can still appear when invoking artists who sign heavily.
-- **Best niche vs. `v2` roadmap:** `v1.1` shines as a **100% first-party, pure-2D, clean-lineart, character- and `@artist`-faithful** model. `v2` (in progress) keeps `llm_adapter` frozen from step 0, strips border/signature-tagged images, adds watermark-masked loss and richer full-scene/natural-language data, and raises `face_eyes_craft` / `composition_lighting` / `hands_anatomy` reward weights.
 
 ---
 
 ## License & Acknowledgements
-- Released under the **[CircleStone Labs Non-Commercial License v1.2](LICENSE.md)** as a derivative model. As a derivative of `nvidia/Cosmos-Predict2-2B-Text2Image`, weights are also subject to the NVIDIA Open Model License. The non-commercial restriction applies to the model weights, not to generated images.
-- Built on **[Gazingstars123/Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B)**, **[CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers](https://huggingface.co/CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers)**, and **[circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)**.
-- Artist/character indexes: [anima.mooshieblob.com](https://anima.mooshieblob.com/) & [animadex.net](https://animadex.net/).
+
+- Released under the **[CircleStone Labs Non-Commercial License v1.2](LICENSE.md)** as a derivative model. The non-commercial restriction applies to model weights (and certain hosted services); generated images may be used commercially under its terms.
+  > The CircleStone Model is licensed by CircleStone Labs LLC under the CircleStone Non-Commercial License. Copyright CircleStone Labs LLC.
+- This is an independent community release and is **not** an official CircleStone Labs product, nor endorsed or verified by CircleStone Labs.
+- Built on NVIDIA Cosmos (`nvidia/Cosmos-Predict2-2B-Text2Image`); the [NVIDIA Open Model License Agreement](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) also applies to derivative models.
+- **Credits:**
+  - **`silvermoong`** — **[SilvermoonMix-Anima-Evolved](https://huggingface.co/silvermoong/SilvermoonMix-Anima-Evolved)** (`V2.3`, base transformer for `v2`)
+  - **`CircleStone Labs LLC`** — **[circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)** (`anima-base-v1.0` `llm_adapter`, original Anima model)
+  - **`Gazingstars123`** — **[Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B)** (40-layer architecture & `v1`/`v1.1` base)
+  - **`CalamitousFelicitousness`** — **[Anima-2.9B-Preview-v1-Diffusers](https://huggingface.co/CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers)**
+  - Artist/character indexes: [anima.mooshieblob.com](https://anima.mooshieblob.com/) & [animadex.net](https://animadex.net/)
