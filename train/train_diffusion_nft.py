@@ -183,6 +183,13 @@ def main() -> None:
     parser.add_argument("--attn-lr-mult", type=float, default=1.0)
     parser.add_argument("--early-lr-mult", type=float, default=1.0)
     parser.add_argument("--early-blocks", type=int, default=13)
+    parser.add_argument(
+        "--late-cv-lr-mult",
+        type=float,
+        default=1.0,
+        help="Extra LR multiplier on cross-attn V (attn2.to_v) in blocks >= late-blocks-start",
+    )
+    parser.add_argument("--late-blocks-start", type=int, default=30)
     parser.add_argument("--max-steps", type=int, default=0, help="Optional hard cap on optimizer steps (0 = full epochs)")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--grad-accum", type=int, default=4)
@@ -245,6 +252,8 @@ def main() -> None:
         attn_lr_mult=args.attn_lr_mult,
         early_lr_mult=args.early_lr_mult,
         early_blocks=args.early_blocks,
+        late_cv_lr_mult=args.late_cv_lr_mult,
+        late_blocks_start=args.late_blocks_start,
     )
     trainable_params = [p for g in param_groups for p in g["params"]]
     optimizer = torch.optim.AdamW(param_groups, betas=(0.9, 0.99), weight_decay=0.01)

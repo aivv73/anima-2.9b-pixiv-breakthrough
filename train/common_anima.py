@@ -162,6 +162,7 @@ def attach_40layer_dora(
 
 _BLOCK_IDX_RE = re.compile(r"transformer_blocks\.(\d+)\.")
 _ATTN_TOKENS = (".to_q.", ".to_k.", ".to_v.", ".to_out.0.")
+_CROSS_ATTN_V_TOKEN = ".attn2.to_v."
 
 
 def build_layerwise_param_groups(
@@ -170,27 +171,43 @@ def build_layerwise_param_groups(
     attn_lr_mult: float = 1.0,
     early_lr_mult: float = 1.0,
     early_blocks: int = 13,
+    late_cv_lr_mult: float = 1.0,
+    late_blocks_start: int = 30,
 ) -> List[Dict]:
-    """Split trainable transformer params into AdamW groups with optional attention & early-block LR scaling."""
-    if attn_lr_mult == 1.0 and early_lr_mult == 1.0:
+    """Split trainable transformer params into AdamW groups with optional attention, early-block, and late cross-attn V LR scaling."""
+    if attn_lr_mult == 1.0 and early_lr_mult == 1.0 and late_cv_lr_mult == 1.0:
         return [{"params": [p for p in transformer.parameters() if p.requires_grad], "lr": base_lr}]
 
-    buckets: Dict[Tuple[bool, bool], List[nn.Parameter]] = {}
+    buckets: Dict[Tuple[bool, bool, bool], List[nn.Parameter]] = {}
     for name, p in transformer.named_parameters():
         if not p.requires_grad:
             continue
         is_attn = any(tok in name for tok in _ATTN_TOKENS)
         m = _BLOCK_IDX_RE.search(name)
-        is_early = bool(m and int(m.group(1)) < early_blocks)
-        buckets.setdefault((is_attn, is_early), []).append(p)
+        blk = int(m.group(1)) if m else None
+        is_early = blk is not None and blk < early_blocks
+        is_late_cv = (
+            late_cv_lr_mult != 1.0
+            and blk is not None
+            and blk >= late_blocks_start
+            and _CROSS_ATTN_V_TOKEN in name
+        )
+        buckets.setdefault((is_attn, is_early, is_late_cv), []).append(p)
 
     groups: List[Dict] = []
-    for (is_attn, is_early), params in sorted(buckets.items()):
-        mult = (attn_lr_mult if is_attn else 1.0) * (early_lr_mult if is_early else 1.0)
+    for (is_attn, is_early, is_late_cv), params in sorted(buckets.items()):
+        mult = (
+            (attn_lr_mult if is_attn else 1.0)
+            * (early_lr_mult if is_early else 1.0)
+            * (late_cv_lr_mult if is_late_cv else 1.0)
+        )
         lr = base_lr * mult
-        label = f"{'attn' if is_attn else 'mlp'}_{f'early0-{early_blocks-1}' if is_early else 'midlate'}"
+        region = f"early0-{early_blocks-1}" if is_early else "midlate"
+        if is_late_cv:
+            region = f"latecv{late_blocks_start}+"
+        label = f"{'attn' if is_attn else 'mlp'}_{region}"
         n_el = sum(p.numel() for p in params)
-        print(f"[Optim] group={label:16s} | tensors={len(params):4d} | params={n_el/1e6:6.2f}M | lr={lr:.3e} ({mult:.2f}x)", flush=True)
+        print(f"[Optim] group={label:18s} | tensors={len(params):4d} | params={n_el/1e6:6.2f}M | lr={lr:.3e} ({mult:.3f}x)", flush=True)
         groups.append({"params": params, "lr": lr})
     return groups
 
