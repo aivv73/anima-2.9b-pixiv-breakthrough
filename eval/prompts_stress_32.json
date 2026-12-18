@@ -1,0 +1,290 @@
+[
+  {
+    "id": "sc01",
+    "category": "characters",
+    "label": "Frieren (elf mage)",
+    "width": 896,
+    "height": 1152,
+    "seed": 1001,
+    "prompt": "1girl, solo, frieren, sousou no frieren, white hair, twin tails, green eyes, pointy ears, white and gold mage coat, holding a wooden staff with a red gem, brown leather suitcase, standing in a sunlit meadow of small blue flowers, gentle breeze, pure 2D anime illustration"
+  },
+  {
+    "id": "sc02",
+    "category": "characters",
+    "label": "Violet Evergarden (typing)",
+    "width": 896,
+    "height": 1152,
+    "seed": 1002,
+    "prompt": "1girl, solo, violet evergarden, violet evergarden (series), blonde hair, braided bun, red ribbon, blue eyes, emerald brooch, white blouse and blue cropped jacket, mechanical prosthetic silver hands typing carefully on a vintage brass typewriter, sunlit wooden desk with letters, soft morning light"
+  },
+  {
+    "id": "sc03",
+    "category": "characters",
+    "label": "Hoshimachi Suisei (stage)",
+    "width": 896,
+    "height": 1152,
+    "seed": 1003,
+    "prompt": "1girl, solo, hoshimachi suisei, hololive, blue hair, side ponytail, blue eyes, plaid beret, blue and white idol outfit with star accessories, black necktie, holding a microphone, singing energetically on a bright concert stage with blue spotlights and floating sparkles"
+  },
+  {
+    "id": "sc04",
+    "category": "characters",
+    "label": "Furina (asymmetric)",
+    "width": 896,
+    "height": 1152,
+    "seed": 1004,
+    "prompt": "1girl, solo, furina (genshin impact), genshin impact, white hair, blue streaks, heterochromia, top hat with blue ribbon and white bow, dark blue ornate coat, white ascot, blue shorts, standing confidently on a grand opera house balcony, warm chandelier lighting, dramatic pose"
+  },
+  {
+    "id": "sa01",
+    "category": "artist_steering",
+    "label": "@mika pikazo",
+    "width": 896,
+    "height": 1152,
+    "seed": 1005,
+    "prompt": "1girl, solo, @mika pikazo, silver hair, amber eyes, school uniform cardigan, holding an open transparent umbrella, standing on a rainy city street at dusk, warm shop lights reflecting on wet puddles, gentle smile"
+  },
+  {
+    "id": "sa02",
+    "category": "artist_steering",
+    "label": "@mery",
+    "width": 896,
+    "height": 1152,
+    "seed": 1005,
+    "prompt": "1girl, solo, @mery, silver hair, amber eyes, school uniform cardigan, holding an open transparent umbrella, standing on a rainy city street at dusk, warm shop lights reflecting on wet puddles, gentle smile"
+  },
+  {
+    "id": "sa03",
+    "category": "artist_steering",
+    "label": "@murata range",
+    "width": 896,
+    "height": 1152,
+    "seed": 1005,
+    "prompt": "1girl, solo, @murata range, silver hair, amber eyes, school uniform cardigan, holding an open transparent umbrella, standing on a rainy city street at dusk, warm shop lights reflecting on wet puddles, gentle smile"
+  },
+  {
+    "id": "sa04",
+    "category": "artist_steering",
+    "label": "@posuka demizu",
+    "width": 896,
+    "height": 1152,
+    "seed": 1005,
+    "prompt": "1girl, solo, @posuka demizu, silver hair, amber eyes, school uniform cardigan, holding an open transparent umbrella, standing on a rainy city street at dusk, warm shop lights reflecting on wet puddles, gentle smile"
+  },
+  {
+    "id": "sx01",
+    "category": "artist_mix",
+    "label": "@fuzichoco + @loundraw",
+    "width": 896,
+    "height": 1152,
+    "seed": 1009,
+    "prompt": "1girl, solo, @fuzichoco, @loundraw, long dark hair, white sundress, reading a thick hardcover book inside a towering glass greenhouse filled with hanging ivy and glowing bookshelves, golden hour sunbeams, floating dust motes"
+  },
+  {
+    "id": "sx02",
+    "category": "artist_mix",
+    "label": "@bunbun + @liduke",
+    "width": 896,
+    "height": 1152,
+    "seed": 1010,
+    "prompt": "1girl, solo, @bunbun, @liduke, short dark hair, sharp grey eyes, silver-trimmed dark plate armor and tattered crimson cloak, resting both hands on a greatsword planted in snow, standing on a windy mountain ridge, overcast dramatic sky"
+  },
+  {
+    "id": "sx03",
+    "category": "artist_mix",
+    "label": "90s cel + @ideolo",
+    "width": 1152,
+    "height": 896,
+    "seed": 1011,
+    "prompt": "1girl, solo, 1990s (style), retro artstyle, cel, film grain, @ideolo, brown bob hair, yellow headband, striped summer shirt, sitting in a vintage red vinyl booth at a Showa-era coffee shop, sipping green melon soda float with a straw, afternoon window sunlight"
+  },
+  {
+    "id": "sx04",
+    "category": "artist_mix",
+    "label": "@anmi + watercolor",
+    "width": 896,
+    "height": 1152,
+    "seed": 1012,
+    "prompt": "1girl, solo, @anmi, watercolor (medium), traditional media, soft pastel palette, blonde hair in a messy bun, white ballet tutu, sitting on a sunlit hardwood studio floor tying satin pointe shoe ribbons, tall arched windows with sheer white curtains"
+  },
+  {
+    "id": "sm01",
+    "category": "multi_character",
+    "label": "Frieren & Fern (2girls)",
+    "width": 1152,
+    "height": 896,
+    "seed": 1013,
+    "prompt": "2girls, sousou no frieren, on the left frieren with short stature, white twin tails, pointy ears, green eyes, calm smile, eating a slice of strawberry cake with a fork; on the right fern (sousou no frieren), taller, very long straight purple hair, purple eyes, butterfly hair ornament, black robe, slightly pouty expression watching her, sitting across a warm wooden tavern table, cozy lantern light"
+  },
+  {
+    "id": "sm02",
+    "category": "multi_character",
+    "label": "Forger family (3ppl)",
+    "width": 1152,
+    "height": 896,
+    "seed": 1014,
+    "prompt": "2girls, 1boy, spy x family, family dinner at a cozy apartment table, in the center little anya forger with short pink hair and black horn hair ornaments grinning happily holding a bowl of peanuts; on the left yor forger with long black hair and a red knit sweater smiling warmly; on the right loid forger with short blonde hair wearing a white dress shirt and green vest pouring tea, warm dining room lighting"
+  },
+  {
+    "id": "sm03",
+    "category": "multi_character",
+    "label": "Rem & Ram (color bleed)",
+    "width": 1024,
+    "height": 1024,
+    "seed": 1015,
+    "prompt": "2girls, twins, re:zero kara hajimeru isekai seikatsu, black and white maid dresses, standing side by side holding a tea tray in a grand mansion hallway; on the left rem (re:zero) with short light blue hair covering her right eye and a pink hair ribbon, gentle warm smile; on the right ram (re:zero) with short pink hair covering her left eye and a blue hair ribbon, smug confident smirk"
+  },
+  {
+    "id": "sm04",
+    "category": "multi_character",
+    "label": "OC spatial binding",
+    "width": 1152,
+    "height": 896,
+    "seed": 1016,
+    "prompt": "1girl, 1boy, 2people, pure 2D anime illustration, standing at a rainy crosswalk waiting for the green light; on the left a short girl with bright emerald green hair, a thick red knitted scarf, beige coat, holding a bright yellow umbrella; on the right a tall boy with midnight blue hair, white over-ear headphones around his neck, black jacket, holding a brown paper grocery bag with baguettes sticking out, no color mixing between them"
+  },
+  {
+    "id": "sn01",
+    "category": "pure_nl",
+    "label": "Rainy Tokyo ramen stall",
+    "width": 1152,
+    "height": 896,
+    "seed": 1017,
+    "prompt": "A crisp pure 2D Japanese anime illustration of a tiny outdoor ramen stall tucked into a rainy Tokyo alley at midnight. Warm golden lantern light glows under the dark blue noren curtain as thick white steam rises from the boiling broth. An older chef wearing a headband serves a hot bowl of ramen across the wooden counter to a tired young woman in a damp trench coat, while neon signs smear across the wet asphalt behind them."
+  },
+  {
+    "id": "sn02",
+    "category": "pure_nl",
+    "label": "Floating steampunk isles",
+    "width": 1280,
+    "height": 768,
+    "seed": 1018,
+    "prompt": "A breathtaking wide-angle 2D anime film background showing an archipelago of mossy floating islands drifting above a sea of pale sunrise clouds. Tiny brass and canvas airships cruise between terraced red-roofed towns, spinning wooden windmills, and long silver waterfalls that spill off the rocky cliffs into the mist below, rendered with crisp hand-painted sky lighting and rich atmospheric depth."
+  },
+  {
+    "id": "sn03",
+    "category": "pure_nl",
+    "label": "Autumn shrine cats",
+    "width": 1024,
+    "height": 1024,
+    "seed": 1019,
+    "prompt": "A peaceful hand-drawn 2D anime illustration of a quiet moss-covered stone staircase leading up to an old wooden Shinto shrine in late afternoon autumn. Two plump stray calico cats are curled up fast asleep on a sunlit step while crimson maple leaves drift slowly through slanted orange sunbeams. No people are present, only calm nostalgic warmth and crisp painterly ink lines."
+  },
+  {
+    "id": "sn04",
+    "category": "pure_nl",
+    "label": "Attic model ship",
+    "width": 1024,
+    "height": 1024,
+    "seed": 1020,
+    "prompt": "A detailed 2D anime illustration of a teenage girl with messy brown hair sitting cross-legged on the creaky wooden floor of a cluttered sunlit attic, carefully painting a tiny wooden sailing ship with a fine brush. Stacked cardboard boxes, old globes, and rolled nautical maps surround her, while a curious orange tabby cat leans close to sniff the tiny white sails under a bright triangular skylight."
+  },
+  {
+    "id": "sh01",
+    "category": "hands_props_text",
+    "label": "3 fingers + iced matcha",
+    "width": 896,
+    "height": 1152,
+    "seed": 1021,
+    "prompt": "1girl, solo, upper body, close-up, looking at viewer, cheerful wink, short chestnut hair, white linen shirt, holding up exactly three fingers (index, middle, and ring finger raised, thumb and pinky folded) with her right hand, holding a clear glass of layered iced matcha latte with a straw in her left hand, bright sunlit cafe window background, clean accurate five-finger anatomy"
+  },
+  {
+    "id": "sh02",
+    "category": "hands_props_text",
+    "label": "Acoustic guitar hands",
+    "width": 1024,
+    "height": 1024,
+    "seed": 1022,
+    "prompt": "1girl, solo, sitting on a park bench playing a wooden acoustic guitar, focused happy expression, left hand fingers clearly pressing down individual frets on the guitar neck, right hand fingers cleanly strumming the six strings over the soundhole, dappled afternoon tree shade, crisp 2D anime linework"
+  },
+  {
+    "id": "sh03",
+    "category": "hands_props_text",
+    "label": "Mirror + tying hair",
+    "width": 896,
+    "height": 1152,
+    "seed": 1023,
+    "prompt": "1girl, solo, standing in front of a bright tiled bathroom mirror in the morning, viewed from behind her shoulder so both the back of her head and her smiling face in the mirror reflection are clearly visible, raising both hands to gather and tie her long dark hair into a high ponytail, clean symmetric reflection, toothbrush cup and small plant on the sink"
+  },
+  {
+    "id": "sh04",
+    "category": "hands_props_text",
+    "label": "Sign: BAKERY / OPEN",
+    "width": 1152,
+    "height": 896,
+    "seed": 1024,
+    "prompt": "1girl, solo, baker apron, blonde hair, waving happily with one open hand outside a charming European corner bakery in crisp morning sunlight, clean wooden fascia sign above the awning clearly reading \"BAKERY\", small chalkboard on the glass door clearly reading \"OPEN\", display window stacked with golden croissants and loaves, pure 2D anime illustration"
+  },
+  {
+    "id": "sp01",
+    "category": "hard_poses_camera",
+    "label": "Worm's-eye skateboard",
+    "width": 896,
+    "height": 1152,
+    "seed": 1025,
+    "prompt": "1girl, solo, extreme worm's-eye low-angle shot looking straight up from the ground, teenage girl in an oversized graphic hoodie, cargo pants, and sneakers mid-air performing an ollie jump on a skateboard over a concrete stair rail, dynamic foreshortening, crisp vivid blue sky with white contrails and towering summer clouds behind her, energetic grin"
+  },
+  {
+    "id": "sp02",
+    "category": "hard_poses_camera",
+    "label": "Fisheye spiral stairs",
+    "width": 1024,
+    "height": 1024,
+    "seed": 1026,
+    "prompt": "1girl, solo, dramatic fisheye lens top-down bird's-eye shot, girl with flowing black hair and a dark school uniform standing at the bottom of a dizzying white circular spiral staircase, reaching one open hand straight upward toward the camera lens with strong perspective foreshortening, crisp geometric shadows, expressive wide eyes"
+  },
+  {
+    "id": "sp03",
+    "category": "hard_poses_camera",
+    "label": "Dynamic katana slash",
+    "width": 1280,
+    "height": 768,
+    "seed": 1027,
+    "prompt": "1girl, solo, dynamic wide-shot action pose, samurai girl with tied-back dark hair in a navy hakama and fluttering white haori executing a fast horizontal katana slash from left to right, bright curved silver blade arc cutting through swirling pink cherry blossom petals, intense wind, subtle motion lines, golden sunset rim lighting"
+  },
+  {
+    "id": "sp04",
+    "category": "hard_poses_camera",
+    "label": "Puddle reflection",
+    "width": 896,
+    "height": 1152,
+    "seed": 1028,
+    "prompt": "1girl, solo, low camera angle focused on a large shallow rain puddle on wet city asphalt after a storm, a girl wearing a yellow raincoat and red boots stands at the top edge while her entire crisp upside-down reflection appears clearly inside the puddle alongside glowing neon reflections and gentle concentric ripples, pure 2D anime illustration"
+  },
+  {
+    "id": "sl01",
+    "category": "lighting_no_artist",
+    "label": "Dim forest lantern",
+    "width": 896,
+    "height": 1152,
+    "seed": 1029,
+    "prompt": "1girl, solo, dark, dim lighting, soft rim light, visible details in shadows, girl with short silver hair wearing a dark wool coat and knitted scarf standing in a foggy midnight pine forest, holding up a warm glowing brass glass lantern that illuminates her face, hair strands, and nearby snow-dusted branches, cool deep blue moonlight in the background, pure 2D anime illustration"
+  },
+  {
+    "id": "sl02",
+    "category": "lighting_no_artist",
+    "label": "Wide 1280x768 sea station",
+    "width": 1280,
+    "height": 768,
+    "seed": 1030,
+    "prompt": "1girl, 1boy, panoramic wide shot, quiet seaside rural train station platform at deep crimson sunset overlooking a shimmering ocean, two high school students in silhouette standing near a softly glowing white vending machine waiting for the local train, utility poles and power lines against huge glowing pink and violet clouds, pure 2D anime movie aesthetic"
+  },
+  {
+    "id": "sl03",
+    "category": "lighting_no_artist",
+    "label": "Tall 768x1280 cathedral",
+    "width": 768,
+    "height": 1280,
+    "seed": 1031,
+    "prompt": "1girl, solo, soaring tall vertical composition, tiny figure of a girl in a white dress standing near the bottom center on polished checkered marble tiles inside a colossal gothic cathedral, towering stained glass rose window high above casting brilliant rainbow colored light shafts down through the misty air, intricate stone arches, pure 2D anime illustration"
+  },
+  {
+    "id": "sl04",
+    "category": "lighting_no_artist",
+    "label": "3 AM convenience store",
+    "width": 1152,
+    "height": 896,
+    "seed": 1032,
+    "prompt": "1girl, solo, 3 AM convenience store interior, harsh cool cyan-white overhead fluorescent lighting contrasting with warm orange glow from the hot snack counter, sleepy girl in an oversized hoodie and slippers looking into a brightly lit glass refrigerator aisle lined with colorful bottled drinks, nighttime city street visible through the front glass, crisp pure 2D anime illustration"
+  }
+]
