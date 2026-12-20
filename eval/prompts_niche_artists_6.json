@@ -1,0 +1,62 @@
+[
+  {
+    "id": "na01",
+    "category": "niche_artist_style",
+    "artist": "@g_yuusuke",
+    "facet": "dark_vn_gothic",
+    "prompt": "1girl, solo, @g_yuusuke, long silver hair, sharp crimson eyes, ornate dark military uniform with gold trim and leather straps, standing in moonlit ruined gothic hall, dramatic chiaroscuro lighting, intense expression, looking at viewer",
+    "width": 896,
+    "height": 1152,
+    "seed": 30101
+  },
+  {
+    "id": "na02",
+    "category": "niche_artist_style",
+    "artist": "@huke",
+    "facet": "gritty_contrast",
+    "prompt": "1girl, solo, @huke, messy black twintails, pale skin, glowing cyan eyes, tattered black coat, standing on ruined concrete overpass under stormy overcast sky, gritty atmospheric texture, dramatic stark contrast",
+    "width": 896,
+    "height": 1152,
+    "seed": 30102
+  },
+  {
+    "id": "na03",
+    "category": "niche_artist_style",
+    "artist": "@redjuice",
+    "facet": "painterly_scifi",
+    "prompt": "1girl, solo, @redjuice, short dark hair, futuristic white and charcoal bodysuit with subtle glowing blue accents, standing on windswept skyscraper balcony above misty neon twilight city, cinematic atmospheric depth",
+    "width": 1152,
+    "height": 896,
+    "seed": 30103
+  },
+  {
+    "id": "na04",
+    "category": "niche_artist_style",
+    "artist": "@take",
+    "facet": "graphic_cel",
+    "prompt": "1girl, solo, @take, long white hair, patterned stylized eyes, colorful modern kimono jacket with bold geometric motifs, holding a folding paper fan, dynamic pose against stylized minimalist floral background",
+    "width": 896,
+    "height": 1152,
+    "seed": 30104
+  },
+  {
+    "id": "na05",
+    "category": "niche_artist_style",
+    "artist": "@mika pikazo",
+    "facet": "hyper_chromatic",
+    "prompt": "1girl, solo, @mika pikazo, vibrant pink and cyan gradient hair, expressive sparkling eyes, futuristic street jacket with colorful patches, dynamic close-up peace sign pose, vivid pop-art chromatic lighting",
+    "width": 1024,
+    "height": 1024,
+    "seed": 30105
+  },
+  {
+    "id": "na06",
+    "category": "niche_artist_style",
+    "artist": "@ask (askzy)",
+    "facet": "classical_painterly",
+    "prompt": "1girl, solo, @ask (askzy), flowing platinum hair, serene pale blue eyes, elegant ivory lace dress, seated beside floating white roses and ornate silver teacup in sunlit baroque room, delicate painterly shading",
+    "width": 896,
+    "height": 1152,
+    "seed": 30106
+  }
+]
