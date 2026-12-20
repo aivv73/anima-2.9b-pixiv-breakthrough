@@ -40,8 +40,13 @@ def _sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, x))))
 
 
-def expand_coarse_to_fine(coarse_prompt: str, n_fine: int, api_key: str) -> List[str]:
-    """Use Gemini 4 Hydrogen (thinking=LOW) to create diverse fine-grained visual modes of a coarse prompt."""
+def expand_coarse_to_fine(
+    coarse_prompt: str,
+    n_fine: int,
+    api_key: str,
+    model: str = "gemini-3.5-flash-lite",
+) -> List[str]:
+    """Use Gemini (default gemini-3.5-flash-lite) to create diverse fine-grained visual modes of a coarse prompt."""
     instruction = (
         f"You are expanding a coarse anime illustration prompt into {n_fine} visually distinct, "
         f"fine-grained pure 2D Pixiv anime prompts while STRICTLY keeping EVERY original subject, "
@@ -64,9 +69,9 @@ def expand_coarse_to_fine(coarse_prompt: str, n_fine: int, api_key: str) -> List
         raw = _call_hydrogen(
             api_key=api_key,
             parts=[{"text": instruction}],
-            model="gemini-4-hydrogen",
-            thinking_level="LOW",
-            max_output_tokens=2048,
+            model=model,
+            thinking_level="LOW" if "gemini-4" in model else None,
+            max_output_tokens=2048 if "gemini-4" in model else 1024,
             temperature=0.85,
             response_mime_type="application/json",
         )
@@ -76,7 +81,7 @@ def expand_coarse_to_fine(coarse_prompt: str, n_fine: int, api_key: str) -> List
             if len(clean) >= n_fine:
                 return clean[:n_fine]
     except Exception as e:
-        print(f"  C2F expansion fallback (Hydrogen error: {e})", flush=True)
+        print(f"  C2F expansion fallback ({model} error: {e})", flush=True)
     return [coarse_prompt] * n_fine
 
 
@@ -132,6 +137,7 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=6, help="GPU batch size per rollout step (6 generates all K=6 in 1 pass!)")
     parser.add_argument("--steps", type=int, default=26)
     parser.add_argument("--c2f-explore", action="store_true", help="Enable C2F-GRPO (arXiv:2612.17983) coarse-to-fine exploration")
+    parser.add_argument("--c2f-model", default="gemini-3.5-flash-lite", help="Gemini model for C2F prompt expansion")
     parser.add_argument("--c2f-min-adherence", type=float, default=0.72, help="Gate 2: min coarse-prompt adherence for fine rollouts")
     parser.add_argument("--use-diversity", action="store_true", help="Add Embedding-2 diversity bonus")
     parser.add_argument("--diversity-weight", type=float, default=0.12)
@@ -206,6 +212,7 @@ def main() -> None:
     total_written = 0
     total_c2f_accepted = 0
     processed_since_sync = 0
+    consecutive_api_failures = 0
 
     f_out = jsonl_path.open("a", encoding="utf-8")
     try:
@@ -229,7 +236,7 @@ def main() -> None:
             gen_prompts = [coarse_prompt] * n_coarse
             if n_fine > 0:
                 if missing_ks:
-                    gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key)
+                    gen_prompts += expand_coarse_to_fine(coarse_prompt, n_fine, api_key, model=args.c2f_model)
                 else:
                     gen_prompts += [coarse_prompt] * n_fine
 
@@ -266,8 +273,19 @@ def main() -> None:
 
             valid_indices = [k for k, s in enumerate(scores) if s is not None]
             if len(valid_indices) < 2:
-                _record_skipped(pid, f"only {len(valid_indices)} valid scores")
+                consecutive_api_failures += 1
+                print(
+                    f"  [API Warn] {pid}: only {len(valid_indices)} valid scores "
+                    f"(NOT blacklisted; consecutive_api_failures={consecutive_api_failures}/3)",
+                    flush=True,
+                )
+                if consecutive_api_failures >= 3:
+                    raise RuntimeError(
+                        "Aborting rollout generation after 3 consecutive Gemini API scoring failures "
+                        "(check billing/quota/key). Existing PNGs were kept and NOT added to skipped.txt."
+                    )
                 continue
+            consecutive_api_failures = 0
 
             # C2F Dual Reward Gates for fine-expanded trajectories (k >= n_coarse)
             coarse_scores = sorted(
