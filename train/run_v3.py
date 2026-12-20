@@ -7,8 +7,8 @@ Phases (100% resumable per checkpoint / split / image):
      on Civitai-24 + Knowledge-24 + Lizardon-4 with blind order-debiased H2H vs base_g1_0.25.
   3) Validate the selected best_v3 winner on unseen Stress-32 (pointwise + blind H2H) and run
      the Niche Artists 6-prompt ablation (@g_yuusuke, @huke, @redjuice, @take, @mika pikazo, @ask)
-     comparing Anima 2B Base | v2 | v3 (la2b 0.25) | v3 (la2b 0.50) | v3 (la2b 1.00),
-     plus Kn24 pointwise check for v3 (la2b 0.50).
+     comparing Anima 2B Base | v2 | v3 (la2b 0.75 default) | v3 (la2b 1.00) | v3 (la2b 0.00),
+     plus Kn24 pointwise + H2H check for v3 (la2b 1.00 vs 0.75).
   4) Export verified 928-key ComfyUI/Forge-Neo Anima-Gem-2.9B-v3-candidate.safetensors.
 """
 
@@ -610,7 +610,7 @@ def main() -> None:
     apply_deltas_to_transformer(pipe.transformer, base_tf_cpu, best_deltas, dtype=torch.bfloat16)
     pipe.llm_adapter.load_state_dict(v3_default_la_cpu, strict=True)
     generate_split(pipe, stress32, img_root / best_arm / "stress32", bs, f"{best_arm}/stress32")
-    generate_split(pipe, niche6, img_root / "v3_la0.25" / "niche6", bs, "v3_la0.25/niche6")
+    generate_split(pipe, niche6, img_root / "v3_la0.75" / "niche6", bs, "v3_la0.75/niche6")
 
     s32_base = score_split(engine, stress32, img_root / "base_g1_0.25" / "stress32", workers=args.eval_workers)
     s32_best = score_split(engine, stress32, img_root / best_arm / "stress32", workers=args.eval_workers)
@@ -658,9 +658,9 @@ def main() -> None:
         niche_cols.append(("v2", "v2"))
         del v2_sd, v2_tf, v2_la
 
-    # Restore best_arm transformer
+    # Restore best_arm transformer (default v2 llm_adapter = 0.75 * 2B + 0.25 * 2.9B)
     apply_deltas_to_transformer(pipe.transformer, base_tf_cpu, best_deltas, dtype=torch.bfloat16)
-    niche_cols.append(("v3_la0.25", "v3_la0.25"))
+    niche_cols.append(("v3_la0.75", "v3_la0.75"))
 
     if args.base2b_ckpt and Path(args.base2b_ckpt).exists():
         diff_dir = Path(snapshot_download(args.model_id))
@@ -675,16 +675,16 @@ def main() -> None:
         del b2b_raw
         assert set(la29_sd.keys()) == set(la2b_sd.keys()), "llm_adapter key mismatch between 2.9B and 2B!"
 
-        for alpha, tag in [(0.50, "v3_la0.50"), (1.00, "v3_la1.00")]:
+        for alpha, tag in [(1.00, "v3_la1.00"), (0.00, "v3_la0.00")]:
             set_blended_llm_adapter(pipe, la29_sd, la2b_sd, alpha_2b=alpha, dtype=torch.bfloat16)
             generate_split(pipe, niche6, img_root / tag / "niche6", bs, f"{tag}/niche6")
             niche_cols.append((tag, tag))
-            if alpha == 0.50:
+            if alpha == 1.00:
                 generate_split(pipe, kn24, img_root / tag / "kn24", bs, f"{tag}/kn24")
-                la2b_ablation["v3_la0.50_kn24"] = score_split(engine, kn24, img_root / tag / "kn24", workers=args.eval_workers)
-                la2b_ablation["v3_la0.50_vs_0.25_kn24_h2h"] = run_h2h(
+                la2b_ablation["v3_la1.00_kn24"] = score_split(engine, kn24, img_root / tag / "kn24", workers=args.eval_workers)
+                la2b_ablation["v3_la1.00_vs_0.75_kn24_h2h"] = run_h2h(
                     engine, kn24, img_root / tag / "kn24", img_root / best_arm / "kn24",
-                    "v3_la0.50", f"{best_arm}(la0.25)", args.eval_workers,
+                    "v3_la1.00", f"{best_arm}(la0.75)", args.eval_workers,
                 )
 
         # Render native 28-layer Anima 2B Base on NicheArtists-6 as reference column #1!
@@ -762,8 +762,8 @@ def main() -> None:
     print(f"  Civ24+Kn24 M48 : base={pointwise_p2['base_g1_0.25']['mean_48']:.4f} -> {best_arm}={pointwise_p2[best_arm]['mean_48']:.4f} | H2H={h2h_p2[best_arm]['wins_48']}/48 ({h2h_p2[best_arm]['mean_margin_48']:+.4f})", flush=True)
     print(f"  Stress-32      : base={s32_base['mean_composite']:.4f} -> {best_arm}={s32_best['mean_composite']:.4f} | H2H={h32_best['wins_a']}/32 ({h32_best['mean_margin']:+.4f})", flush=True)
     print(f"  NicheArtists-6 : " + " | ".join(f"{k}={v['mean_composite']:.4f}" for k, v in niche_scores.items()), flush=True)
-    if "v3_la0.50_kn24" in la2b_ablation:
-        print(f"  Kn24 la2b 0.50 : {la2b_ablation['v3_la0.50_kn24']['mean_composite']:.4f} (H2H vs la0.25: {la2b_ablation['v3_la0.50_vs_0.25_kn24_h2h']['wins_a']}/24, {la2b_ablation['v3_la0.50_vs_0.25_kn24_h2h']['mean_margin']:+.4f})", flush=True)
+    if "v3_la1.00_kn24" in la2b_ablation:
+        print(f"  Kn24 la2b 1.00 : {la2b_ablation['v3_la1.00_kn24']['mean_composite']:.4f} (H2H vs la0.75: {la2b_ablation['v3_la1.00_vs_0.75_kn24_h2h']['wins_a']}/24, {la2b_ablation['v3_la1.00_vs_0.75_kn24_h2h']['mean_margin']:+.4f})", flush=True)
     print(f"  Exported 928k  : {export_path}", flush=True)
 
 
