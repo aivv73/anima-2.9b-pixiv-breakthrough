@@ -1,14 +1,13 @@
-"""Convert an Anima-2.9B Diffusers merged folder into the exact 928-key ComfyUI / Forge-Neo single-file safetensors.
+"""Convert Anima (2B / 2.9B 40L / 3.8B 52L) Diffusers <-> ComfyUI / Forge-Neo single-file safetensors.
 
-Matches `Gazingstars123/Anima-2.9B-preview-v1.safetensors` byte-for-byte in key names, shapes,
-bfloat16 dtypes, and `{"format": "pt"}` metadata — bundling BOTH the 40-layer Cosmos transformer
-(807 tensors) AND the 118-tensor harmonized `llm_adapter` plus the 3 constant `net.pos_embedder.*`
-buffers (928 tensors total).
+Supports 28-layer (2B), 40-layer (2.9B, 928 keys w/ pos_embedder), and 52-layer (3.8B, 1,165 keys
+without pos_embedder or 1,168 keys with pos_embedder) checkpoints with automatic layer-count
+detection and exact round-trip fidelity.
 
 Usage:
     python3 train/convert_to_comfyui.py \
         --diffusers-dir /path/to/diffusers_merged \
-        --out /path/to/Anima-Gem-2.9B-v1.safetensors
+        --out /path/to/Anima-Gem-3.8B-v1.safetensors
 """
 
 from __future__ import annotations
@@ -131,13 +130,40 @@ def _load_component_state(comp_dir: Path) -> Dict[str, torch.Tensor]:
     raise FileNotFoundError(f"No safetensors weights found in {comp_dir}")
 
 
+def infer_num_layers_from_diffusers(transformer_sd: Dict[str, torch.Tensor]) -> int:
+    max_idx = -1
+    for k in transformer_sd:
+        m = _BLOCK_RE.match(k)
+        if m:
+            max_idx = max(max_idx, int(m.group(1)))
+    if max_idx < 0:
+        raise ValueError("Could not infer num_layers from Diffusers transformer state_dict")
+    return max_idx + 1
+
+
+def infer_num_layers_from_comfyui(comfy_sd: Dict[str, torch.Tensor]) -> int:
+    max_idx = -1
+    for k in comfy_sd:
+        bare = _strip_comfy_prefix(k)
+        m = _COMFY_BLOCK_RE.match(bare)
+        if m:
+            max_idx = max(max_idx, int(m.group(1)))
+    if max_idx < 0:
+        raise ValueError("Could not infer num_layers from ComfyUI state_dict")
+    return max_idx + 1
+
+
 def convert_state_dicts_to_comfyui(
     transformer_sd: Dict[str, torch.Tensor],
     llm_adapter_sd: Dict[str, torch.Tensor],
     dtype: torch.dtype = torch.bfloat16,
-    expected_layers: int = 40,
+    expected_layers: Optional[int] = None,
+    include_pos_embedder: bool = True,
 ) -> Dict[str, torch.Tensor]:
     out: Dict[str, torch.Tensor] = {}
+
+    if expected_layers is None:
+        expected_layers = infer_num_layers_from_diffusers(transformer_sd)
 
     for k, v in transformer_sd.items():
         if k.startswith("rope.") or k.startswith("pos_embed."):
@@ -147,21 +173,27 @@ def convert_state_dicts_to_comfyui(
 
     expected_tf = len(NON_BLOCK_MAP) + expected_layers * len(BLOCK_SUFFIX_MAP)
     if len(out) != expected_tf:
-        raise ValueError(f"Expected {expected_tf} transformer tensors, got {len(out)}")
+        raise ValueError(
+            f"Expected {expected_tf} transformer tensors ({expected_layers}L), got {len(out)}"
+        )
 
     for k, v in llm_adapter_sd.items():
         out[f"net.llm_adapter.{k}"] = v.detach().to(device="cpu", dtype=dtype).contiguous()
 
-    out.update(build_pos_embedder_buffers(dtype=dtype))
+    if include_pos_embedder:
+        out.update(build_pos_embedder_buffers(dtype=dtype))
     return out
 
 
 def convert_comfyui_state_dict_to_diffusers(
     comfy_sd: Dict[str, torch.Tensor],
     dtype: Optional[torch.dtype] = None,
-    expected_layers: int = 40,
+    expected_layers: Optional[int] = None,
 ) -> Tuple[Dict[str, torch.Tensor], Dict[str, torch.Tensor], int]:
-    """Split a ComfyUI/Forge-Neo Anima-2.9B state dict into `(transformer_sd, llm_adapter_sd, ignored)`."""
+    """Split a ComfyUI/Forge-Neo Anima (28L/40L/52L) state dict into `(transformer_sd, llm_adapter_sd, ignored)`."""
+    if expected_layers is None:
+        expected_layers = infer_num_layers_from_comfyui(comfy_sd)
+
     tf_sd: Dict[str, torch.Tensor] = {}
     la_sd: Dict[str, torch.Tensor] = {}
     ignored = 0
@@ -177,8 +209,50 @@ def convert_comfyui_state_dict_to_diffusers(
             la_sd[dk] = t
     expected_tf = len(NON_BLOCK_MAP) + expected_layers * len(BLOCK_SUFFIX_MAP)
     if len(tf_sd) != expected_tf:
-        raise ValueError(f"Expected {expected_tf} transformer tensors (Anima-2.9B), got {len(tf_sd)}")
+        raise ValueError(
+            f"Expected {expected_tf} transformer tensors ({expected_layers}L), got {len(tf_sd)}"
+        )
     return tf_sd, la_sd, ignored
+
+
+def build_cosmos_transformer_from_comfyui(
+    ckpt_path: str | Path,
+    base_transformer_config: Dict,
+    dtype: torch.dtype = torch.bfloat16,
+):
+    """Instantiate a Diffusers CosmosTransformer3DModel matching the checkpoint's layer count (28L/40L/52L)."""
+    import gc
+    from diffusers import CosmosTransformer3DModel
+
+    path = Path(ckpt_path)
+    raw_sd = load_file(str(path), device="cpu")
+    n_layers = infer_num_layers_from_comfyui(raw_sd)
+    tf_sd, la_sd, ignored = convert_comfyui_state_dict_to_diffusers(
+        raw_sd, dtype=dtype, expected_layers=n_layers
+    )
+    del raw_sd
+
+    cfg = dict(base_transformer_config)
+    cfg["num_layers"] = n_layers
+    transformer = CosmosTransformer3DModel.from_config(cfg).to(dtype=dtype)
+    incompat = transformer.load_state_dict(tf_sd, strict=False)
+    bad_missing = [
+        k for k in incompat.missing_keys if not (k.startswith("rope.") or k.startswith("pos_embed."))
+    ]
+    if bad_missing or incompat.unexpected_keys:
+        raise RuntimeError(
+            f"Transformer mismatch loading {path.name} ({n_layers}L): "
+            f"missing={bad_missing[:10]}, unexpected={incompat.unexpected_keys[:10]}"
+        )
+    n_tf = len(tf_sd)
+    del tf_sd
+    gc.collect()
+    print(
+        f"Built CosmosTransformer3DModel({n_layers}L) from {path.name}: "
+        f"{n_tf} transformer tensors, {len(la_sd)} llm_adapter tensors (ignored {ignored}).",
+        flush=True,
+    )
+    return transformer, la_sd, n_layers
 
 
 def load_comfyui_into_anima_pipeline(
@@ -193,8 +267,20 @@ def load_comfyui_into_anima_pipeline(
 
     path = Path(ckpt_path)
     raw_sd = load_file(str(path), device="cpu")
-    tf_sd, la_sd, ignored = convert_comfyui_state_dict_to_diffusers(raw_sd, dtype=dtype)
+    n_layers = infer_num_layers_from_comfyui(raw_sd)
+    tf_sd, la_sd, ignored = convert_comfyui_state_dict_to_diffusers(
+        raw_sd, dtype=dtype, expected_layers=n_layers
+    )
     del raw_sd
+
+    cur_layers = int(getattr(pipe.transformer.config, "num_layers", len(pipe.transformer.transformer_blocks)))
+    if cur_layers != n_layers:
+        from diffusers import CosmosTransformer3DModel
+
+        cfg = dict(pipe.transformer.config)
+        cfg["num_layers"] = n_layers
+        pipe.transformer = CosmosTransformer3DModel.from_config(cfg).to(dtype=dtype)
+        print(f"Rebuilt pipe.transformer for {n_layers}L (was {cur_layers}L) to match {path.name}.", flush=True)
 
     incompat = pipe.transformer.load_state_dict(tf_sd, strict=False)
     bad_missing = [k for k in incompat.missing_keys if not (k.startswith("rope.") or k.startswith("pos_embed."))]

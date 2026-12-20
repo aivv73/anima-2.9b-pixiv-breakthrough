@@ -31,16 +31,31 @@ DEFAULT_TARGET_SUFFIXES: Tuple[str, ...] = (
     "ff.net.0.proj",
     "ff.net.2",
 )
-ATTN_SUFFIXES: Tuple[str, ...] = (
+SELF_ATTN_SUFFIXES: Tuple[str, ...] = (
     "attn1.to_q",
     "attn1.to_k",
     "attn1.to_v",
     "attn1.to_out.0",
+)
+CROSS_ATTN_SUFFIXES: Tuple[str, ...] = (
     "attn2.to_q",
     "attn2.to_k",
     "attn2.to_v",
     "attn2.to_out.0",
 )
+ATTN_SUFFIXES: Tuple[str, ...] = SELF_ATTN_SUFFIXES + CROSS_ATTN_SUFFIXES
+
+# Exact 52-layer Pro52 (Anima 3.8B) shelf layout verified against DeltaMix V6_clean RMS audit:
+#   STEM_52 (28): out_proj RMS ~0.0111-0.0115 (mature 2B core)
+#   G1_52   (12): out_proj RMS ~0.0068-0.0098 (mature 2.9B shelf)
+#   G2_52   (12): out_proj RMS ~0.00034-0.00049 (23-33x smaller 3.8B shelf -> freeze under OrthoLR!)
+STEM_52_BLOCKS = frozenset(
+    (0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 26, 29, 30, 33, 34, 37, 38, 41, 42, 45, 46, 49, 50, 51)
+)
+G1_52_BLOCKS = frozenset((2, 6, 10, 14, 18, 22, 28, 32, 36, 40, 44, 48))
+G2_52_BLOCKS = frozenset((3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47))
+assert len(STEM_52_BLOCKS) == 28 and len(G1_52_BLOCKS) == 12 and len(G2_52_BLOCKS) == 12
+assert (STEM_52_BLOCKS | G1_52_BLOCKS | G2_52_BLOCKS) == frozenset(range(52))
 _BLK_RE = re.compile(r"transformer_blocks\.(\d+)\.")
 
 
@@ -99,25 +114,46 @@ def attach_riemann_lora(
     mlp_rank: int = 32,
     attn_rank: int = 16,
     attn_lr_mult: float = 0.50,
+    cross_attn_lr_mult: Optional[float] = None,
     early_lr_mult: float = 1.20,
     early_blocks: int = 13,
+    frozen_blocks: Optional[Iterable[int]] = None,
+    g1_mlp_lr_mult: float = 1.0,
+    g1_blocks: Optional[Iterable[int]] = None,
     seed: int = 2027,
     init_scale: float = 1e-6,
     target_suffixes: Sequence[str] = DEFAULT_TARGET_SUFFIXES,
 ) -> List[RiemannLoRALinear]:
     for p in transformer.parameters():
         p.requires_grad_(False)
+    frozen_set = frozenset(int(b) for b in frozen_blocks) if frozen_blocks is not None else frozenset()
+    g1_set = frozenset(int(b) for b in g1_blocks) if g1_blocks is not None else frozenset()
+    xattn_mult = attn_lr_mult if cross_attn_lr_mult is None else float(cross_attn_lr_mult)
+
     attached: List[RiemannLoRALinear] = []
     targets: List[Tuple[str, nn.Module, str, nn.Linear, int, float]] = []
+    skipped_frozen = 0
     for name, mod in transformer.named_modules():
         if not isinstance(mod, nn.Linear):
             continue
         if not any(name.endswith("." + s) for s in target_suffixes):
             continue
-        is_attn = any(name.endswith("." + s) for s in ATTN_SUFFIXES)
         blk = block_of(name)
+        if blk in frozen_set:
+            skipped_frozen += 1
+            continue
+        is_self_attn = any(name.endswith("." + s) for s in SELF_ATTN_SUFFIXES)
+        is_cross_attn = any(name.endswith("." + s) for s in CROSS_ATTN_SUFFIXES)
+        is_attn = is_self_attn or is_cross_attn
         r = attn_rank if is_attn else mlp_rank
-        mult = (attn_lr_mult if is_attn else 1.0) * (early_lr_mult if 0 <= blk < early_blocks else 1.0)
+        if is_cross_attn:
+            role_mult = xattn_mult
+        elif is_self_attn:
+            role_mult = attn_lr_mult
+        else:
+            role_mult = g1_mlp_lr_mult if blk in g1_set else 1.0
+        early_mult = early_lr_mult if (0 <= blk < early_blocks and blk not in g1_set) else 1.0
+        mult = role_mult * early_mult
         parent_name, attr = name.rsplit(".", 1)
         parent = transformer.get_submodule(parent_name)
         targets.append((name, parent, attr, mod, r, base_lr * mult))
@@ -128,8 +164,9 @@ def attach_riemann_lora(
         attached.append(rl)
     tot_p = sum(m.Z_1.numel() + m.Z_2.numel() for m in attached)
     print(
-        f"[RiemannLoRA] Attached {len(attached)} layers "
-        f"(params={tot_p/1e6:.2f}M, MLP r={mlp_rank}, Attn r={attn_rank}, base_lr={base_lr:.2e})",
+        f"[RiemannLoRA] Attached {len(attached)} layers (skipped_frozen={skipped_frozen}, "
+        f"params={tot_p/1e6:.2f}M, MLP r={mlp_rank}, Attn r={attn_rank}, "
+        f"base_lr={base_lr:.2e}, self_attn={attn_lr_mult}x, cross_attn={xattn_mult}x, g1_mlp={g1_mlp_lr_mult}x)",
         flush=True,
     )
     return attached
