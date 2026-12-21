@@ -61,7 +61,8 @@ tags:
 | `LICENSE.md` | `18 KB` | CircleStone Labs Non-Commercial License v1.2. |
 
 Required shared components (download once):
-- **4B Text Encoder:** [`qwen35_4b.safetensors`](https://huggingface.co/lylogummy/Anima-3.8B/resolve/main/text_encoders/qwen35_4b.safetensors) → `ComfyUI/models/text_encoders/`
+- **Native Text Encoder (`Qwen3-0.6B`):** [`qwen_3_06b_base.safetensors`](https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/text_encoders/qwen_3_06b_base.safetensors) → `ComfyUI/models/text_encoders/`
+- **Semantic Text Encoder (`Qwen3.5-4B`):** [`qwen35_4b.safetensors`](https://huggingface.co/lylogummy/Anima-3.8B/resolve/main/text_encoders/qwen35_4b.safetensors) → `ComfyUI/models/text_encoders/`
 - **VAE:** [`qwen_image_vae.safetensors`](https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors) → `ComfyUI/models/vae/`
 
 ---
@@ -71,8 +72,8 @@ Required shared components (download once):
 ### ComfyUI (Recommended)
 1. Install **[`GumGum10/comfyui-anima-3-8B`](https://github.com/GumGum10/comfyui-anima-3-8B)** into `ComfyUI/custom_nodes/` and install its requirements (`pip install -r requirements.txt`).
 2. Put `Anima-Gem-3.8B-v1.safetensors` into `ComfyUI/models/diffusion_models/`.
-3. Put `qwen35_4b.safetensors` into `ComfyUI/models/text_encoders/` and `qwen_image_vae.safetensors` into `ComfyUI/models/vae/`.
-4. Use the **`Anima 3.8B`** loader nodes from `comfyui-anima-3-8B` (with `qwen35_4b` CLIP). **No separate connector file or attach node is needed** — the 190-tensor Semantic Connector v2 is already embedded inside `Anima-Gem-3.8B-v1.safetensors`.
+3. Put **both** `qwen_3_06b_base.safetensors` and `qwen35_4b.safetensors` into `ComfyUI/models/text_encoders/`, and `qwen_image_vae.safetensors` into `ComfyUI/models/vae/`.
+4. Use the **`Anima 3.8B`** loader & unified prompt nodes from `comfyui-anima-3-8B` (connecting both `qwen_3_06b_base` and `qwen35_4b`). **No separate connector file or attach node is needed** — the 190-tensor Semantic Connector v2 is already embedded inside `Anima-Gem-3.8B-v1.safetensors`.
 5. **Precision tip — use `bf16` (NOT `fp16`)!** All native weights and norms are `bfloat16`. Running in `bf16` is **~8–10% faster** on Ampere/Ada/Blackwell GPUs than `fp16` and avoids half-precision overflow in the 52-layer attention/norm stack.
 
 ### SD WebUI Forge Neo
@@ -95,6 +96,27 @@ Required shared components (download once):
 - `Qwen3.5-4B` excels at **structured natural-language descriptions combined with Danbooru/character/`@artist` tags**.
 - Putting a short `Description:` block after quality / `@artist` tags works very well for complex spatial layouts, multi-character interactions, and exact quoted text (e.g., `a sign reading "HOT COFFEE"`).
 - Supports `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) and [animadex.net](https://animadex.net/).
+
+---
+
+## Using 2B & 2.9B LoRAs on Anima-Gem-3.8B
+
+**Why standard `Load LoRA` breaks 2B / 2.9B LoRAs on 3.8B:**
+`Anima-3.8B` has **52 transformer blocks (`0..51`)** built by two interleaved depth expansions (`28 → 40 → 52`):
+- **28 inherited 2B blocks (`stem_52`):** `[0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 26, 29, 30, 33, 34, 37, 38, 41, 42, 45, 46, 49, 50, 51]`
+- **12 inherited 2.9B blocks (`G1_52`):** `[2, 6, 10, 14, 18, 22, 28, 32, 36, 40, 44, 48]`
+- **12 new 3.8B blocks (`G2_52`):** `[3, 7, 11, 15, 19, 23, 27, 31, 35, 39, 43, 47]`
+
+If you apply a 28-block (2B) or 40-block (2.9B) LoRA with a plain `Load LoRA` node, its block indices land on the wrong physical layers.
+
+**How to run existing 2B & 2.9B LoRAs on `Anima-Gem-3.8B` right now (on-the-fly, no retraining):**
+- **[`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(recommended)*:** Bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet block-index remapping for ComfyUI.
+- **[`ComfyUI-Anima-3.8B-LoRA-Bridge`](https://github.com/Lakeside529/ComfyUI-Anima-3.8B-LoRA-Bridge):** Purpose-built bridge routing 2B (28L) and 2.9B (40L) LoRAs directly onto their matching blocks in 52-layer `Anima-3.8B`.
+- **[`ComfyUI-Lora-Manager`](https://github.com/willmiao/ComfyUI-Lora-Manager):** Built-in `anima_legacy_remap` inside its `Lora Loader` / `Lora Text Loader` nodes.
+- **[`ComfyUI-Anima-LoRA-ControlNet-Patch`](https://github.com/INuBq8/ComfyUI-Anima-LoRA-ControlNet-Patch):** Automatic dynamic patch across 28 / 40 / 52 block architectures.
+- **Tips:**
+  - Remapped 2B/2.9B character, style, and utility LoRAs (including 2K/slider LoRAs) transfer surprisingly well on `Anima-Gem-3.8B v1` at **`0.8–1.0`** strength!
+  - Native 52-layer 3.8B LoRAs work directly with standard `Load LoRA` (no remapper needed).
 
 ---
 
@@ -153,7 +175,7 @@ Per-group blind H2H of **`Anima-Gem-3.8B v1`** vs. `DeltaMix V6_clean`:
 
 - **VRAM & speed:** At 52 layers + `Qwen3.5-4B`, `Anima-3.8B` is heavier than 2.9B (`8.81 GB` diffusion checkpoint + `Qwen3.5-4B` TE). Use `bf16` (or GGUF/FP8 quantization on 8–12 GB cards) and ComfyUI's built-in smart offloading.
 - **Derivative lineage:** `Anima-Gem-3.8B v1` is a shelf-aware task-arithmetic merge combining `Anima-Gem-2.9B v3`, `_Luner_`'s `DeltaMix 3.8 1.1 V6_clean`, and `lylogummy/Anima-3.8B-v1.1`.
-- **2B / 2.9B LoRA compatibility:** 52-layer `Anima-3.8B` checkpoints require 3.8B-compatible LoRAs (or partial-layer LoRA loaders) rather than standard 28-layer 2B LoRAs.
+- **2B / 2.9B LoRA compatibility:** Because `Anima-3.8B` has 52 interleaved blocks, standard 28-block (2B) or 40-block (2.9B) LoRAs must be loaded through a block remapper (see **Using 2B & 2.9B LoRAs on Anima-Gem-3.8B** above).
 - **Dense text & small background hands:** Major signage (`"OPEN"`, `"HOT COFFEE"`, `"NITRO-FUEL"`, `"ANIMA 3.8B"`) is dramatically stronger than 2.9B, though tiny secondary labels in crowded scenes can still occasionally misspell a letter.
 
 ---

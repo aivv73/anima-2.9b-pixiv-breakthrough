@@ -27,6 +27,8 @@ tags:
 
 # Anima-Gem-2.9B (`v3`, `v2` & `v1.1`)
 
+> **NEW — Looking for the 52-layer `Qwen3.5-4B` flagship?** Check out **[`zamay/Anima-Gem-3.8B`](https://huggingface.co/zamay/Anima-Gem-3.8B)** — our new all-in-one single-file (`8.81 GB`) `Anima-3.8B` release with `Qwen3.5-4B` + embedded Semantic Connector v2, winning **`15W / 6T / 3L (+0.242)`** vs. `DeltaMix V6_clean` and **`7W / 3T / 2L (+0.195)`** vs. `Anima-Gem-2.9B v3`!
+
 **Pure 2D Japanese Pixiv anime** post-training family on the 40-layer **Anima-2.9B** architecture (`CosmosTransformer3DModel` + `Qwen3-0.6B` + `AnimaLLMAdapter` + Wan VAE).
 
 ### Which version should I pick?
@@ -72,7 +74,7 @@ tags:
 
 | Path | Size | Format / Notes |
 |---|---:|---|
-| **`Anima-Gem-2.9B-v3.safetensors`** | `{{V3_SIZE_BYTES}}` bytes (`5.84 GB`) | **Recommended (`v3`)** — BF16, verified 928 keys (`v2` + `0.25×ΔG1` from `_Luner_` + fresh on-policy C2F-DiffusionNFT trained with `Riemannion` step 100). Drop-in for ComfyUI & Forge Neo.<br>SHA256: `{{V3_SHA256}}` · AutoV2: `{{V3_AUTOV2}}` |
+| **`Anima-Gem-2.9B-v3.safetensors`** | `5,843,204,206` bytes (`5.84 GB`) | **Recommended (`v3`)** — BF16, verified 928 keys (`v2` + `0.25×ΔG1` from `_Luner_` + fresh on-policy C2F-DiffusionNFT trained with `Riemannion` step 100). Drop-in for ComfyUI & Forge Neo.<br>SHA256: `0bae4ce9a7373d419e4cf76b8e5362fb3431004eca6c3abfc7f3aed6cb36aa0a` · AutoV2: `0BAE4CE9A7` |
 | `Anima-Gem-2.9B-v2.safetensors` | `5,843,204,206` bytes (`5.84 GB`) | **Previous stable (`v2`)** — BF16, 928 keys (`SilvermoonMix V2.3` + `0.75/0.25` `llm_adapter` + 50/50 pure-LoRA `DiffusionNFT` soup).<br>SHA256: `14f39e64462df4535e92e09708935e1cc72b0d45e5faba8ef38f0eb75ce64ef6` · AutoV2: `14F39E6446` |
 | `Anima-Gem-2.9B-v1.1.safetensors` | `5,843,204,206` bytes (`5.84 GB`) | **100% first-party base (`v1.1`)** — BF16, 928 keys (`v1` transformer + official `anima-base-v1.0` `llm_adapter`, zero third-party merges).<br>SHA256: `7034cf9de189d63effa426ac329f1d6f25791fea9869db2d4ec2eb73535ff5d1` · AutoV2: `7034CF9DE1` |
 | `Anima-Gem-2.9B-v1.safetensors` | `~5.84 GB` | Original `v1` release (retained for backward compatibility / reproducibility). |
@@ -109,7 +111,22 @@ Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Ani
 - Works best with **hybrid prompts**: lowercase Danbooru-style tags (spaces instead of underscores) + concise natural-language scene/lighting description.
 - Pair character tags with their **series tag** (e.g., `flandre scarlet, touhou`, `lumine, genshin impact`, `kitagawa marin, sono bisque doll wa koi wo suru`). Avoid conflicting hair/outfit tags.
 - Supports `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) or [animadex.net](https://animadex.net/), and handles **no-`@artist` prompts** cleanly in `v3`.
-- Plays nicely with 2.9B and 2B LoRAs (including stacked multi-LoRA workflows) thanks to the low total weight shift (`rel_l2 = 0.000844`).
+- Plays nicely with 2.9B LoRAs — and with **standard 2B Anima LoRAs via a block remapper** (see the guide below!).
+
+---
+
+## Using 2B LoRAs on Anima-Gem-2.9B (Important!)
+
+**Why standard `Load LoRA` breaks 2B character/style LoRAs on 2.9B:**
+`Anima 2B` has **28 transformer blocks (`0..27`)**, whereas `Anima-2.9B` has **40 blocks (`0..39`)** created by interleaving 12 new `G1` blocks at indices `[2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36]`. If you plug a 28-block 2B LoRA into a stock ComfyUI `Load LoRA` node on a 40-block checkpoint, block indices `>= 2` get shifted onto the wrong physical layers — making character LoRAs look broken or weak.
+
+**How to use existing 2B LoRAs cleanly on `Anima-Gem-2.9B` (on-the-fly, no retraining needed):**
+- **Option 1 — [`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(recommended)*:** Dedicated bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet remapper nodes for ComfyUI.
+- **Option 2 — [`ComfyUI-Lora-Manager`](https://github.com/willmiao/ComfyUI-Lora-Manager):** Built-in `anima_legacy_remap` option right inside its standard `Lora Loader` / `Lora Text Loader` nodes.
+- **Option 3 — [`ComfyUI-Anima-LoRA-ControlNet-Patch`](https://github.com/INuBq8/ComfyUI-Anima-LoRA-ControlNet-Patch):** Automatic transparent patch for 28 / 40 / 52 block architectures with your existing workflow nodes.
+- **Tips:**
+  - Start at **`0.8–1.0`** LoRA strength (remapped 2B LoRAs apply cleanly to the 28 inherited stem blocks while leaving the 12 `G1` blocks untouched).
+  - For **native 2.9B LoRAs** (40 blocks), load them directly with ComfyUI's standard `Load LoRA` node — no remapper needed.
 
 ---
 
