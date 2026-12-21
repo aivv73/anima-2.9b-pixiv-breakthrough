@@ -89,7 +89,7 @@ def map_comfyui_key(comfy_key: str) -> Tuple[str, str]:
     Returns `component` in `{"transformer", "llm_adapter", "ignore"}`.
     """
     bare = _strip_comfy_prefix(comfy_key)
-    if bare.startswith("pos_embedder."):
+    if bare.startswith("pos_embedder.") or bare.startswith("anima_v2_connector."):
         return "ignore", bare
     if bare.startswith("llm_adapter."):
         return "llm_adapter", bare[len("llm_adapter.") :]

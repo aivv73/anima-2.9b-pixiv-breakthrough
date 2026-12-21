@@ -1,0 +1,1082 @@
+[
+  {
+    "id": "h38_pn_001",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid illustration with crisp thin black borders and full anime proportions (not chibi).\nTop-left panel: portrait of a silver-haired elf girl smiling softly.\nTop-right panel: portrait of a red-haired knight girl winking confidently.\nBottom-left panel: portrait of a blue-haired mage girl holding a glowing crystal.\nBottom-right panel: a detailed ripe golden peach with two green leaves on a clean white background.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_019",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n2-panel vertical split anime illustration.\nLeft panel: close-up of a silver-haired knight drawing a glowing blue sword in a snowy ruin.\nRight panel: close-up of a crimson-haired mage casting golden fire sparks in the same snowy ruin. Crisp 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_013",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, blonde hair, blue eyes, astronomer adjusting a brass telescope inside a dark observatory dome, cool starlight and warm console lamp lighting her face",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00769",
+    "knowledge_mode": "character_artist",
+    "theme": "instrument",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, lyn (fire emblem), fire emblem, @redcomet, green eyes, green hair, very long hair, ponytail, half-body composition with dramatic diagonal framing, reaching one hand slightly toward viewer, accurate fingers, swirling autumn leaves, dynamic 2D anime art",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_015",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, face, portrait, curly copper hair, bright green eyes, laughing softly, sunlit balcony",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_031",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1boy, solo, close-up portrait, warm brown hair, glasses, gentle expression, cardigan, library daylight",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_041",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, black braided pigtails, bright brown eyes, glasses, gentle smile, warm afternoon",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_010",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nDynamic low-angle shot of an anime courier girl on a red bicycle leaping off a sunlit bridge ramp over a sparkling canal, fluttering delivery letters trailing in the breeze, crisp 2D anime key visual.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_013",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA pink-haired anime baker girl stands behind a pastry counter beside a neat wooden tabletop sign reading \"FRESH BREAD\". Warm golden morning light, crisp 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_028",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, golden blonde long hair, turquoise eyes, peaceful closed-mouth smile, flower crown",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_009",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, honey blonde ponytail, emerald eyes, bright smile, school blazer, clear morning light",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "sp38_008",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, short dark blue hair, golden eyes, faint blush, looking over shoulder, soft breeze",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_tx_014",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nAn anime girl with silver hair waits at a rural bus stop under a clear blue sky. The round metal bus stop sign beside her clearly reads \"BUS STOP\". Wildflowers and rolling hills, crisp 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_017",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, silver bob hair, sitting on a dimly lit bedroom floor beside a glowing aquarium tank, gentle cyan water light reflecting across her face and hoodie",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_009",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, white hair, crimson eyes, standing in a candlelit stone hallway, dozens of warm floating candles illuminating her coat and expression clearly",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_tx_003",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA cheerful anime catgirl with short black hair holds up a rectangular white cardboard sign with bold red marker text \"FREE HUGS\". Bright park background with sunlit trees, clean 2D anime linework.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_sp_020",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nThree characters sit at a glowing ramen stall at night. On the left, a boy in a dark bomber jacket lifts noodles with chopsticks. In the center, a cheerful girl with red hair raises a glass of ramune soda. On the right, a cat-eared waitress in a white headband sets down a steaming ramen bowl. Warm lantern light, crisp 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00896",
+    "knowledge_mode": "artist_oc",
+    "theme": "library aisles",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @kisaragi nana, black hair, high bun, red glasses, cardigan, pencil skirt, library, book cart, organizing, clipboard. Pushing a metal book cart down a quiet aisle, she holds a clipboard against her hip with one hand and slides a book neatly into place with the other. Clean 2D Japanese anime rendering with structured perspective and soft indoor lighting.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_012",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA violet-haired anime violinist plays passionately on a rain-slicked plaza at dusk, golden streetlamp light and her crisp reflection shimmering in a large foreground puddle, swirling musical energy and falling rain.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00649",
+    "knowledge_mode": "character_artist",
+    "theme": "train window",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, akemi homura, mahou shoujo madoka magica, @mr romance, purple eyes, long hair, black hair, dramatic chiaroscuro night scene under a bright full moon, standing on a balcony, cool silver rim lighting, expressive gaze, high-contrast 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_007",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with thin dark borders, full detailed 2D anime style (not chibi).\nTop-left panel: Asuka Langley with orange hair and red hairclips.\nTop-right panel: Rei Ayanami with short pale blue hair and red eyes.\nBottom-left panel: Misato Katsuragi smiling confidently.\nBottom-right panel: a bright orange sunset over a calm ocean horizon.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00086",
+    "knowledge_mode": "artist_oc",
+    "theme": "wind-swept hair",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, @sakakiba misogi, chestnut hair, side ponytail, amber eyes, messenger bag, bicycle, downhill, wind, laughing. Coasting down a steep coastal road, she lifts one hand off the handlebars to steady her fluttering hair as her scarf and bag strap whip in the breeze. Bright 2D Pixiv anime art with crisp linework, vibrant blue sky, and an infectious laugh.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01486",
+    "knowledge_mode": "artist_oc",
+    "theme": "hair braiding",
+    "width": 1152,
+    "height": 896,
+    "prompt": "2girls, @kunai uri, blonde hair, black hair, summer yukata, sitting on engawa, one braiding the other's hair, hairpins, festival evening. Seated on a wooden veranda, the blonde girl patiently weaves the black-haired girl's long locks into an intricate braid, her fingers nimble and careful. Pure 2D anime art with warm lantern glow, clean lineart, and nostalgic summer festival atmosphere.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_037",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, close-up portrait, mahogany hair, swept bangs, emerald eyes, rain droplets on window glass",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01029",
+    "knowledge_mode": "character_artist",
+    "theme": "flowing_fabric",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, ex-keine, touhou, @tottotonero, horns, horn ribbon, red eyes, long hair, standing beside an old stone archway at sunset, dramatic backlight and long shadows, one hand resting on railing, wind-swept clothing, rich atmospheric 2D anime composition",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_036",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, peach blonde hair, fluffy bob, sky blue eyes, smiling at viewer, spring sunlight",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dim38_023",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, dark teal hair, sitting in an empty cinema row with soft silver projector beam lighting her face, popcorn tub, and crisp 2D shading",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_044",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, close-up, chocolate brown hair, twin ribbons, warm amber eyes, looking directly at viewer",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dim38_026",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, black hair, blunt bangs, cradling a white owl in a dimly lit clocktower chamber, warm lantern glow illuminating feathers, face, and cloak",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_017",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1boy, solo, upper body, silver hair, blue eyes, calm half-smile, dark turtleneck, cool ambient light",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01449",
+    "knowledge_mode": "character_artist",
+    "theme": "Autumn Swordswoman",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, ikazuchi (kancolle), kantai collection, @obiwan, brown eyes, brown hair, short hair, hairclip, dramatic chiaroscuro night scene under a bright full moon, standing on a balcony, cool silver rim lighting, expressive gaze, high-contrast 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_009",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, 2D anime comic panel.\nDescription:\nA proud blonde anime witch girl points her wooden wand upward as sparks fly. A clean white speech bubble on the right reads \"IT WORKED!\" Bright blue sky, crisp 2D anime linework.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00426",
+    "knowledge_mode": "artist_oc",
+    "theme": "winter fantasy",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @wahiko black bastard, snow spirit, yuki-onna, long flowing white hair, icy blue eyes, translucent pale blue kimono, frost patterns, snowstorm, frozen lake, moonlight. She extends one slender hand toward the viewer as crystalline snowflakes swirl around her fingertips, her expression melancholic yet ethereal. Pure 2D anime illustration with crisp icy highlights and flowing fabric physics.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01009",
+    "knowledge_mode": "character_artist",
+    "theme": "hair braiding",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, nekomata okayu, hololive, @azasuke, cat ears, purple eyes, purple hair, short hair, standing on a rainy neon-lit street at night holding a transparent umbrella with one hand, wet reflections on pavement, atmospheric cyan and amber glow, pure 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_010",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA blue-haired anime girl stands beside a colorful summer festival wooden banner reading \"SUMMER FEST\" while holding a shaved ice cup. Warm twilight lanterns, vibrant 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_016",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, black hair, cat ears, cat tail, perched on a wooden library ladder reaching for an old leather book, soft warm hallway lamp lighting her clearly",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_pn_015",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square anime illustration grid, full detailed 2D anime style (not chibi).\nTop-left panel: Megurine Luka with long pink hair.\nTop-right panel: Kagamine Rin with blonde hair and white bow.\nBottom-left panel: Kasane Teto with red twin drills.\nBottom-right panel: a shiny acoustic guitar on a clean pale background.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_019",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nAn anime girl with emerald eyes gazes into an ornate silver hand mirror in a sunlit dressing room; both her back profile and her clear smiling reflection inside the mirror match seamlessly. Crisp 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_018",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA blonde anime girl in a red winter coat stands outside a glowing bookshop at dusk under a hanging brass sign reading \"BOOKS\". Soft falling snow, warm window glow, crisp 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_017",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with crisp borders, detailed 2D anime portraits (not chibi).\nTop-left panel: anime fox girl with golden ears and amber eyes.\nTop-right panel: anime wolf girl with silver ears and blue eyes.\nBottom-left panel: anime bunny girl with white ears and red eyes.\nBottom-right panel: a glowing crescent moon pendant on a velvet cushion.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00569",
+    "knowledge_mode": "character_artist",
+    "theme": "flowing fabric",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, koakuma, touhou, @mokufuu, demon wings, red eyes, red hair, long hair, half-body composition with dramatic diagonal framing, reaching one hand slightly toward viewer, accurate fingers, swirling autumn leaves, dynamic 2D anime art",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_025",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with crisp borders, standard 2D anime portraits (not chibi).\nTop-left panel: girl with emerald hair in a green kimono.\nTop-right panel: girl with ruby hair in a red qipao.\nBottom-left panel: girl with sapphire hair in a blue sundress.\nBottom-right panel: a faceted rainbow prism crystal on white background.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00469",
+    "knowledge_mode": "character_artist",
+    "theme": "cozy autumn coats",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, yuuka (blue archive), blue archive, @mochiyuki, purple eyes, purple hair, long hair, half-body composition with dramatic diagonal framing, reaching one hand slightly toward viewer, accurate fingers, swirling autumn leaves, dynamic 2D anime art",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00409",
+    "knowledge_mode": "character_artist",
+    "theme": "train window",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, murakumo (kancolle), kantai collection, @scottie phantom2, orange eyes, long hair, grey hair, tress ribbon, standing on a rainy neon-lit street at night holding a transparent umbrella with one hand, wet reflections on pavement, atmospheric cyan and amber glow, pure 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_020",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with clean white dividers, polished 2D anime portraits (not chibi).\nTop-left panel: girl with lavender hair wearing a white nurse cap.\nTop-right panel: girl with copper hair wearing a chef toque.\nBottom-left panel: girl with navy hair wearing an aviator cap and goggles.\nBottom-right panel: a bright red vintage Vespa scooter on white background.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_019",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, dark violet hair, playing a grand piano in an unlit concert hall with a single warm spotlight illuminating her profile, hands, and keys",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_00517",
+    "knowledge_mode": "artist_oc",
+    "theme": "instrument",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @haganef, mint green hair, braided hair, aqua eyes, school uniform, flute, music room, afternoon light, from above. Standing near tall windows, she holds a silver transverse flute horizontally to her lips, her delicate fingers aligned neatly over the keys. Crisp 2D anime cel-shading with soft lens-like light beams and a tranquil, focused demeanor.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_031",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, deep red hair, standing on a dark rooftop garden at night, warm string lights overhead clearly illuminating her dress, plants, and smile",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dim38_035",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, dark hair, holding a sparkler on a quiet summer beach at night, bright warm sparks illuminating her smiling face, yukata, and hands clearly",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_004",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, headshot, straight raven hair, blunt bangs, red eyes, neutral expression, soft studio shadows",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_00829",
+    "knowledge_mode": "character_artist",
+    "theme": "festival lanterns",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, ganyu (genshin impact), genshin impact, @gabriel evangel, goat horns, horns, purple eyes, blue hair, standing beside an old stone archway at sunset, dramatic backlight and long shadows, one hand resting on railing, wind-swept clothing, rich atmospheric 2D anime composition",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_014",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, chestnut hair, scarf, walking down a quiet snowy lantern-lit alley at twilight, warm golden shop glow illuminating her cheeks and coat",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dim38_028",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, navy hair, headphones, sitting in a glowing arcade corridor at night, colorful cabinet light illuminating her jacket and eyes cleanly",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_006",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nFisheye close-up of a cheerful green-haired anime girl leaning out of a bright yellow vintage train window waving at the camera, dramatic curved horizon of sunlit rice fields and power lines sweeping behind her.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_029",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, short copper bob, warm hazel eyes, beret hat, autumn leaves blurred behind",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_013",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid, standard 2D anime proportions (not chibi).\nTop-left panel: girl with pink bob hair wearing star hairpins.\nTop-right panel: girl with turquoise braids wearing round glasses.\nBottom-left panel: girl with golden hair wearing a navy beret.\nBottom-right panel: a striped glass jar of colorful konpeito star candies.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_004",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nDramatic low-angle wide shot of a blonde anime girl skateboarding down a steep sunlit coastal hill, one hand reaching forward toward the camera in strong foreshortening, wind whipping her hair and jacket, sparkling blue ocean below.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_030",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, upper body, navy blue hair, straight bangs, cyan eyes, sailor uniform, classroom window",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_00929",
+    "knowledge_mode": "character_artist",
+    "theme": "japanese fantasy",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, hoshimachi suisei, hololive, @bomhat, blue eyes, blue hair, long hair, side ponytail, standing beside an old stone archway at sunset, dramatic backlight and long shadows, one hand resting on railing, wind-swept clothing, rich atmospheric 2D anime composition",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_sp_007",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nOn a grassy hilltop at golden hour, two girls fly a kite. The girl in the foreground on the left wears a white hoodie and holds the wooden kite spool taut with both hands. Behind her to the right, a shorter girl with twin pigtails jumps excitedly pointing up at the colorful diamond kite in the orange sky.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00747",
+    "knowledge_mode": "artist_oc",
+    "theme": "Virtuoso Violinist",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, @shichimenchou, close-up, portrait, champagne blonde hair, side-swept bangs, sapphire blue eyes, violin, concert hall, warm spotlight, pure 2D anime. Resting her cheek tenderly against the wooden chinrest of her violin, she closes one eye in musical bliss while the other gleams with rich, sapphire 2D detail.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01406",
+    "knowledge_mode": "artist_oc",
+    "theme": "shrine maiden",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @harris hero, miko, hakama, silver hair, twin braids, teal eyes, fox statue, inari, shrine, moss, sunlight, pure 2d anime illustration, serene. Kneeling beside an ancient, moss-covered stone fox statue, she gently places a small offering of rice cakes on the pedestal with both hands. Soft, dappled sunlight filters through the cedar canopy, creating a peaceful, sacred atmosphere.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01456",
+    "knowledge_mode": "artist_oc",
+    "theme": "Cozy Bakery",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @chikusan nurseman, close-up, portrait, mint green hair, curly hair, caramel eyes, baker, apron, powdered sugar, bakery. She giggles softly while brushing a dusting of powdered sugar off her nose with the back of her wrist, her warm caramel eyes glowing in the cozy bakery light. Pure 2D anime brushwork with soft, inviting colors and clean outlines.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_007",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nTwo anime girls stand happily in front of a wooden coastal train station entrance with a crisp blue-and-white station signboard overhead reading \"KAMAKURA\". Bright summer sky and ocean glimpse, clean 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01266",
+    "knowledge_mode": "artist_oc",
+    "theme": "rooftop jump",
+    "width": 896,
+    "height": 1152,
+    "prompt": "@yoban, 1boy, solo, white hair, slicked back, crimson eyes, vampire, tattered cloak, dual daggers, moonlit sky, cathedral roof, extreme low-angle, Dropping from a gothic spire beneath a massive full moon, a silver-haired hunter crosses his twin daggers across his chest. His shredded obsidian cloak billows like giant wings in the night gale, showcased in sharp 2D anime lineart with high-contrast moonlight.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_020",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nAn anime girl with auburn braids stands beside a wooden trailhead signpost in a mountain forest. The upper wooden arrow reads \"SUMMIT\" and the lower wooden arrow reads \"LAKE\". Crisp morning sunlight, pure 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_sp_001",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nTwo anime girls stand on a sunny wooden pier. On the left, a girl with short red hair and a white sailor shirt holds a fishing rod over the water. On the right, a girl with long silver hair in a blue sundress holds a wicker basket and points toward a jumping fish. Clear eye contact, distinct character designs, crisp 2D linework.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_029",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, ash blonde hair, standing beside an old fireplace in a dimly lit cabin, warm orange hearth glow clearly lighting her knit sweater and expression",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "sp38_025",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, dusty rose hair, wavy bangs, violet eyes, looking at viewer, pearl earrings",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_00217",
+    "knowledge_mode": "artist_oc",
+    "theme": "modern Tokyo street fashion",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @gatchan, ash brown hair, short hair, grey eyes, knit vest, white collared shirt, corduroy pants, leather crossbody bag, cafe terrace, afternoon. She rests her chin in her palm at an outdoor table, stirring an iced matcha latte with her other hand while offering a relaxed, daydreaming gaze. Soft 2D anime illustration with clean ink lines and warm afternoon tones.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_005",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, black hair, fox ears, red kimono, standing under glowing paper lanterns on a quiet midnight shrine staircase, warm orange rim light and clear facial detail",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_004",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nAn anime girl with red twintails in a retro arcade jacket leans against a glowing neon marquee sign that reads \"GAME ON\". Colorful evening street reflections, crisp 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_027",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, caramel hair, sketching in a dimly lit art studio at night, warm clamp lamp lighting her sketchbook, charcoal pencil, and focused expression",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_sp_016",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nIn a bright flower shop, two girls arrange bouquets. On the left, a girl with green braided hair trims sunflower stems with garden shears. On the right, a girl with blonde curls ties a blue ribbon around a bouquet of white lilies. Wooden shelves full of potted blooms, clean 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_018",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, auburn hair, chemist mixing glowing amber potion in a dim alchemy workshop, warm flame light illuminating her goggles, hands, and shelves",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_042",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, upper body, ginger hair, loose waves, teal eyes, denim jacket, soft cloudy sky",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_011",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, lavender hair, bunny ears, curled up with an open storybook in a dim tent lit by warm fairy lights, gentle glow on her face and hands",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_tx_017",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nAn anime girl with violet hair wears headphones inside a cozy vinyl record shop holding a bright yellow album sleeve titled \"MIDNIGHT POP\". Warm shelves of records behind her, crisp 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_026",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, upper body, dark brown high ponytail, bright blue eyes, athletic jersey, stadium sunlight",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_004",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel anime grid with crisp borders, regular anime art style (not chibi).\nTop-left panel: Frieren with white twintails looking peacefully at viewer.\nTop-right panel: Fern with long purple hair and gentle expression.\nBottom-left panel: Stark with red hair grinning cheerfully.\nBottom-right panel: a blue lotus flower blooming on clear water.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00859",
+    "knowledge_mode": "character_artist",
+    "theme": "Stargazing Hill",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, kagamine rin, vocaloid, @hotathino, blue eyes, blonde hair, short hair, hairclip, walking along a coastal boardwalk in late afternoon breeze, looking back over shoulder with a gentle smile, sparkling ocean horizon, vibrant 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_016",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1boy, solo, portrait, tousled black hair, sharp gray eyes, looking at viewer, white dress shirt, soft window light",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_002",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with clean white borders, standard anime head-and-shoulders portraits (not chibi).\nTop-left panel: Reimu Hakurei smiling warmly.\nTop-right panel: Marisa Kirisame grinning in her black witch hat.\nBottom-left panel: Sakuya Izayoi with calm silver eyes.\nBottom-right panel: a steaming ceramic cup of green tea on a wooden coaster.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_034",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, upper body, strawberry blonde hair, green eyes, holding coffee cup, morning kitchen light",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_00499",
+    "knowledge_mode": "character_artist",
+    "theme": "Sleepy Morning Yawn",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, nishikino maki, love live!, @hondaranya, purple eyes, red hair, short hair, sitting at a sunlit wooden cafe table, holding a ceramic teacup delicately with both hands, accurate five fingers, soft dappled window light, serene expression, detailed 2D illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_003",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel anime seasonal portrait grid of the same black-haired girl in four seasons, crisp 2D cel shading.\nTop-left panel: spring cherry blossoms drifting past her smiling face.\nTop-right panel: summer straw hat and bright blue sky.\nBottom-left panel: autumn maple leaves and warm knit scarf.\nBottom-right panel: winter snowflakes and cozy white earmuffs.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_005",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square illustration grid with clean white dividers, detailed 2D anime portraits.\nTop-left panel: blonde girl in a yellow raincoat smiling.\nTop-right panel: black-haired catgirl with round glasses.\nBottom-left panel: green-haired archer girl with a leaf hairpin.\nBottom-right panel: a glossy red strawberry shortcake slice on a porcelain plate.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00096",
+    "knowledge_mode": "artist_oc",
+    "theme": "rainy neon street",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @slugbox, straight black hair, red eyes, transparent umbrella,raincoat, cyberpunk alley, neon signs, rain, puddles, night, reflections. Holding a clear plastic umbrella with one hand, she reaches her other hand out to catch falling raindrops under the buzz of cyan and magenta neon signs. Wet asphalt reflects the vivid neon glow onto her calm expression in sleek 2D anime shading.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_022",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, chestnut twin buns, brown eyes, cheerful expression, cream hoodie, soft indoor light",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_027",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, close-up, jet black hair, half-closed gray eyes, mole under eye, white scarf, winter light",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "sp38_011",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, burgundy hair, side braid, dark eyes, serious expression, black coat, overcast light",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_045",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, jet black long hair, clear blue eyes, soft smile, white blouse, sunlit curtain",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_01167",
+    "knowledge_mode": "artist_oc",
+    "theme": "winter snow sakura",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @kozaki yuusuke, winter snow, sakura, winter cherry blossoms, rare, white hair, blue eyes, pale blue kimono, snowing, petals, magical, serene. Standing beneath a rare winter-blooming cherry tree, she catches both a snowflake and a pink petal in her outstretched palm. Ethereal 2D anime illustration blending cool winter blues and soft sakura pinks.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_sp_004",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nIn a bright bakery kitchen, two girls bake together. On the left, a cheerful blonde girl in a yellow apron rolls pastry dough with a wooden rolling pin. On the right, a tall black-haired girl in a green apron dusts powdered sugar over freshly baked croissants. Distinct outfits, accurate hands, lively 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01457",
+    "knowledge_mode": "artist_oc",
+    "theme": "Crimson Moon Vampire",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "1girl, solo, @nishieda, close-up, portrait, platinum blonde hair, ruby eyes, vampire, lace parasol, crimson moon. She rests her chin lightly on her knuckles while holding the ornate handle of a black lace parasol, her piercing ruby-red eyes gleaming beneath a crimson moonrise. Pure 2D Japanese anime illustration with gothic elegance and sharp cel-shading.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_01329",
+    "knowledge_mode": "character_artist",
+    "theme": "train_sunset",
+    "width": 1152,
+    "height": 896,
+    "prompt": "1girl, solo, toshinou kyouko, yuru yuri, @murata range, blue eyes, blonde hair, long hair, standing beside an old stone archway at sunset, dramatic backlight and long shadows, one hand resting on railing, wind-swept clothing, rich atmospheric 2D anime composition",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_001",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nDynamic fisheye lens shot looking up at a silver-haired anime girl leaping between glowing neon skyscrapers at twilight, her dark coat billowing wide, holding two glowing cyan daggers in foreshortened action pose. Crisp 2D anime key visual.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_039",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, deep purple hair, low ponytail, silver eyes, calm gaze, blazer and tie",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_007",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, green hair, glasses, browsing tall shelves in a quiet night archive, soft amber sconce lighting revealing crisp 2D linework and clothing folds",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_006",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA brown-haired anime librarian girl wearing round glasses holds a stack of hardcover books. The top blue book cover clearly reads \"STAR ATLAS\". Sunlit library shelves behind her, clean 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_sp_021",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nTwo girls stand back to back in a windswept meadow holding wooden swords in a friendly sparring stance. On the left, a girl with white hair wears a dark blue hakama. On the right, a girl with fiery red hair wears a cream tunic and grins boldly. Dynamic low-angle sky, crisp 2D anime linework.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_002",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA silver-haired anime girl in a cozy oversized sweater sits by a rainy cafe window holding a paper coffee cup with the bold printed text \"MATCHA LATTE\" on the sleeve. Soft blue rain outside, warm interior lighting, crisp 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dpo_00539",
+    "knowledge_mode": "character_artist",
+    "theme": "peace sign",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "1girl, solo, bb (fate/extra), fate (series), @kei keigarou, purple eyes, purple hair, very long hair, hair ribbon, indoors in a cozy wooden library with floating dust motes in warm sunbeams, holding an open hardcover book with both hands, detailed 2D anime illustration",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_032",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, pale blue hair, walking through a dimly lit underground subway station, warm tiled wall sconces and crisp anime shadows",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_sp_005",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nExactly three Touhou characters gather at a traditional wooden veranda. Marisa Kirisame sits on the left holding a broom and grinning. Reimu Hakurei sits in the center pouring green tea into ceramic cups. Sakuya Izayoi stands on the right carrying a silver tray of dango. Warm sunlit garden background, clean 2D anime art.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_020",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, blonde wolf cut, sapphire eyes, confident smirk, leather jacket, urban afternoon",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_tx_008",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA sporty anime girl with a golden ponytail wears a crisp white streetwear hoodie with bold navy chest lettering \"TOKYO 2026\". She holds a skateboard under one arm on a sunny bridge, clean 2D anime illustration.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_043",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, ice white short hair, violet eyes, quiet expression, collared coat",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "dim38_022",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, honey blonde hair, baking bread in a rustic pre-dawn kitchen, warm oven light illuminating flour dust, apron, and smiling face",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "sp38_023",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, face focus, glossy black hair, dark brown eyes, ear tucked hair, golden hour rim light",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dim38_003",
+    "knowledge_mode": "dim_lighting_38b",
+    "theme": "dim_lighting_readable",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, brown hair, cardigan, holding a glowing brass lantern inside a dark antique bookshop, warm candlelight bouncing off bookshelves and her smiling face",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_014",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nWide fisheye view from the floor of a sunlit Japanese convenience store looking up at a smiling brown-haired anime girl reaching for a peach soda from a tall chilled beverage cooler, crisp 2D anime colors.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_024",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n2-panel horizontal split anime illustration.\nTop panel: serene blue ocean surface with a white lighthouse under fluffy clouds.\nBottom panel: underwater view directly beneath the waves showing a mermaid anime girl with turquoise hair swimming among glowing coral fish.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_pn_011",
+    "knowledge_mode": "hard_38b_panel",
+    "theme": "multi_panel_anime",
+    "width": 1024,
+    "height": 1024,
+    "prompt": "masterpiece, best quality, clean 2D anime illustration, no text, no labels.\nDescription:\n4-panel square grid with crisp white borders, regular 2D anime portraits (not chibi).\nTop-left panel: Hu Tao from Genshin Impact winking playfully.\nTop-right panel: Furina from Genshin Impact smiling dramatically.\nBottom-left panel: Nahida from Genshin Impact looking curiously.\nBottom-right panel: a glowing cyan crystal butterfly on white background.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_001",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 896,
+    "height": 1152,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, face, close-up portrait, looking at viewer, gentle smile, dark brown hair, hazel eyes, soft daylight",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "h38_sp_006",
+    "knowledge_mode": "hard_38b_spatial",
+    "theme": "multi_char_spatial",
+    "width": 1152,
+    "height": 896,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nTwo anime characters walk together under a single clear umbrella on a rainy Tokyo sidewalk. On the left, a boy with messy brown hair holds the umbrella handle with his right hand. On the right, a girl with long black hair and a red scarf laughs while holding a paper bag of warm chestnuts. Reflective wet pavement, crisp 2D cel shading.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_tx_015",
+    "knowledge_mode": "hard_38b_text",
+    "theme": "readable_text_signs",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nA cheerful orange-haired anime courier girl rides a mint scooter with a white delivery box on the back reading \"EXPRESS\". Sunny coastal town street, crisp 2D anime cel shading.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "h38_ac_008",
+    "knowledge_mode": "hard_38b_action",
+    "theme": "fisheye_reflection_action",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, 2D anime illustration.\nDescription:\nExtreme top-down perspective looking straight down at a blonde anime girl lying on a sunlit wooden dock surrounded by colorful glass marbles and a straw hat, clear turquoise lake ripples framing the dock.",
+    "neg_mode": "minimal"
+  },
+  {
+    "id": "sp38_005",
+    "knowledge_mode": "short_portrait_38b",
+    "theme": "short_portrait_anti25d",
+    "width": 832,
+    "height": 1216,
+    "prompt": "masterpiece, best quality, score_9, 1girl, solo, portrait, platinum blonde hair, blue eyes, slight head tilt, parted lips, warm afternoon glow",
+    "neg_mode": "empty"
+  },
+  {
+    "id": "dpo_01437",
+    "knowledge_mode": "artist_oc",
+    "theme": "summer sundresses",
+    "width": 896,
+    "height": 1152,
+    "prompt": "1girl, solo, @774 nanashi, golden blonde hair, braided pigtails, violet eyes, lavender off-shoulder sundress, woven basket, botanical garden, dappled sunlight. Kneeling beside a bed of blooming roses, she gently touches a petal with her fingertips and looks up with a serene, sweet expression in soft 2D anime style.",
+    "neg_mode": "minimal"
+  }
+]

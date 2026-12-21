@@ -138,19 +138,28 @@ class ConnectorV2Runtime:
             operations=comfy.ops.disable_weight_init,
             **connector_cfg,
         )
-        raw_conn = load_file(str(connector_ckpt_path), device=str(self.device))
         conn_state: Dict[str, torch.Tensor] = {}
-        for k, v in raw_conn.items():
-            ck = k
-            for pref in (
-                "net.anima_v2_connector.",
-                "anima_v2_connector.",
-                "model.diffusion_model.anima_v2_connector.",
-            ):
-                if ck.startswith(pref):
-                    ck = ck[len(pref) :]
-                    break
-            conn_state[ck] = v
+        with safe_open(str(connector_ckpt_path), framework="pt", device=str(self.device)) as f:
+            keys = list(f.keys())
+            has_bundled_prefix = any(
+                k.startswith(("net.anima_v2_connector.", "anima_v2_connector.", "model.diffusion_model.anima_v2_connector."))
+                for k in keys
+            )
+            for k in keys:
+                ck = k
+                matched_pref = False
+                for pref in (
+                    "net.anima_v2_connector.",
+                    "anima_v2_connector.",
+                    "model.diffusion_model.anima_v2_connector.",
+                ):
+                    if ck.startswith(pref):
+                        ck = ck[len(pref) :]
+                        matched_pref = True
+                        break
+                if has_bundled_prefix and not matched_pref:
+                    continue
+                conn_state[ck] = f.get_tensor(k)
         self.connector.load_trainable_state_dict(conn_state)
         self.connector.to(device=self.device, dtype=dtype).eval().requires_grad_(False)
         self.connector.align_device(self.device)
