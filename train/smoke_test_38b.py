@@ -501,31 +501,32 @@ def main() -> None:
     vae = nodes.VAELoader().load_vae("qwen_image_vae.safetensors")[0]
     smoke_model = _load_comfy_with_sidecar(smoke_ckpt, conn_path)
 
-    pos_cond, _ = Anima38BV2Prompt().encode(
-        model=smoke_model,
-        native_clip=clip06,
-        qwen35_clip=clip4b,
-        prompt=test_prompts[0],
-    )
-    neg_cond = nodes.CLIPTextEncode().encode(
-        clip06,
-        "worst quality, low quality, blurry, watermark, extra fingers, 3d, realistic",
-    )[0]
-    latent = {"samples": torch.zeros([1, 16, 1152 // 8, 896 // 8])}
-    samples = nodes.KSampler().sample(
-        smoke_model,
-        42,
-        20,
-        5.0,
-        "res_multistep",
-        "beta",
-        pos_cond,
-        neg_cond,
-        latent,
-        denoise=1.0,
-    )[0]
-    img_t = nodes.VAEDecode().decode(vae, samples)[0]
-    arr = (img_t[0].clamp(0, 1).cpu().numpy() * 255).round().astype("uint8")
+    with torch.inference_mode():
+        pos_cond, _ = Anima38BV2Prompt().encode(
+            model=smoke_model,
+            native_clip=clip06,
+            qwen35_clip=clip4b,
+            prompt=test_prompts[0],
+        )
+        neg_cond = nodes.CLIPTextEncode().encode(
+            clip06,
+            "worst quality, low quality, blurry, watermark, extra fingers, 3d, realistic",
+        )[0]
+        latent = {"samples": torch.zeros([1, 16, 1152 // 8, 896 // 8])}
+        samples = nodes.KSampler().sample(
+            smoke_model,
+            42,
+            20,
+            5.0,
+            "res_multistep",
+            "beta",
+            pos_cond,
+            neg_cond,
+            latent,
+            denoise=1.0,
+        )[0]
+        img_t = nodes.VAEDecode().decode(vae, samples)[0]
+    arr = (img_t[0].detach().clamp(0, 1).cpu().numpy() * 255).round().astype("uint8")
     out_img = out_dir / "smoke_verify_liz02.png"
     Image.fromarray(arr).save(out_img)
     print(f"  [PASS] Native ComfyUI generated {out_img} ({arr.shape}, mean_px={arr.mean():.1f})", flush=True)
