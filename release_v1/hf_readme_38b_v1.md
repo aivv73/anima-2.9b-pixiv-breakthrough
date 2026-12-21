@@ -1,0 +1,175 @@
+---
+license: other
+license_name: circlestone-labs-non-commercial-license
+license_link: LICENSE.md
+language:
+  - en
+base_model:
+  - lylogummy/Anima-3.8B-v1.1
+  - zamay/Anima-Gem-2.9B
+  - circlestone-labs/Anima
+library_name: diffusion-single-file
+pipeline_tag: text-to-image
+tags:
+  - anime
+  - pixiv
+  - 2d
+  - anima
+  - anima-3.8b
+  - anima-gem
+  - qwen3.5
+  - comfyui
+  - forge-neo
+  - flow-matching
+  - task-arithmetic
+---
+
+# Anima-Gem-3.8B (`v1`)
+
+**Pure 2D Japanese Pixiv anime** checkpoint on the 52-layer **Anima-3.8B** architecture (`CosmosTransformer3DModel 52L` + **`Qwen3.5-4B`** + **Semantic Connector v2** + `AnimaLLMAdapter` + Wan 2.1 VAE).
+
+> **All-in-one `anima.3-8B-v2` single-file bundle (`8.81 GB`, `1,358` BF16 keys):** includes the 52-layer transformer, the native `Anima-3.8B-v1.1` `llm_adapter`, and the **190-tensor Semantic Connector v2** inside one `.safetensors` file — **no separate connector file or attach node required** in `comfyui-anima-3-8B` or Forge Neo.
+
+![Anima-Gem-3.8B v1 Showcase](assets/v1_showcase_3x3.jpg)
+
+---
+
+## Highlights
+
+- **Shelf-Aware Task-Arithmetic Merge (`ta_gem65_v645`):**
+  - Combines the pure-2D Pixiv craft, crisp cel-shading, and zero-plastic discipline of **[`Anima-Gem-2.9B v3`](https://huggingface.co/zamay/Anima-Gem-2.9B)** with the 52-layer structural backbone, multi-character reasoning, and typography of **[_Luner_ (Ajax)](https://civitai.com/user/_Luner_)**'s **`DeltaMix 3.8 1.1 V6_clean`** over the native **[`lylogummy/Anima-3.8B-v1.1`](https://huggingface.co/lylogummy/Anima-3.8B-v1.1)** anchor:
+    - **40 shared blocks (`stem_52` 28L + `G1_52` 12L):** `0.65 · Anima-Gem-2.9B-v3 + 0.45 · DeltaMix-V6_clean − 0.10 · Anima-3.8B-v1.1` (`v1.1 + 0.65·ΔGem + 0.45·ΔV6`)
+    - **12 upper 3.8B blocks (`G2_52`):** `100%` `DeltaMix-V6_clean` (untouched — preserves full 52-layer composition & text fidelity)
+    - **`llm_adapter` & `Semantic Connector v2` (`190` tensors):** `100%` untouched native `lylogummy/Anima-3.8B-v1.1`
+- **Dominates across all 3 held-out benchmark suites (24 prompts, `res_multistep + beta`, `30 steps`, `CFG 5.0`, identical seeds, blind order-debiased `gemini-decision-2`):**
+  - **vs. `DeltaMix 3.8 1.1 V6_clean`:** **`15W / 6T / 3L` (`+0.2418` H2H margin)** — wins every single group (`lylogummy` README prompts **`+0.279`**, `lilting.ch` camera/composition **`+0.160`**, daily 2D/typography/bare-neg **`+0.287`**), lifting composite **`0.3825 → 0.4362`** and slashing 2.5D/plastic drift **`0.133 → 0.090`**.
+  - **vs. `Anima-Gem-2.9B v3` (12-prompt 3.8B suite):** **`7W / 3T / 2L` (`+0.1948` H2H margin)** — keeps pure 2D anime aesthetics while unlocking `Qwen3.5-4B` multi-character & typography fidelity.
+  - **vs. Raw `Anima-3.8B-v1.1` (12-prompt 3.8B suite):** composite jumps nearly **2× (`0.2297 → 0.4177`)**, `2D: 0.441 → 0.592`, `Face: 0.541 → 0.676`, `Adherence: 0.697 → 0.816`.
+- **Crisp typography, multi-character scenes & bare-negative 2D:** Nails multi-line signs (`"I'M NOT AN ADDICT." / "NITRO-FUEL" / "SAYS LOCAL ADDICT."`, `"OPEN"`, `"HOT COFFEE"`, `"ANIMA 3.8B"` + `"QWEN 4B"`), 3–4 character scenes (including 4-girl rock band with drummer), distinctive `@artist` tags (`@mika pikazo`, `@ask`, `@chen bin`), and stays pure 2D even with an empty/minimal negative prompt.
+- **Why no RL on top of `v1`?** We also trained and evaluated surgical bare-negative `Riemannion` RL candidates (`rl_soup_half`, `rl_soup_40_80`) on the exact same 24-prompt held-out showdown. Pure `ta_gem65_v645` beat both in blind H2H (`+0.0286` vs. `rl_soup_half`, `+0.0049` vs. `rl_soup_40_80`) and kept typo-free signage (`"HOT COFFEE"` vs. RL's `"HOT COFFE"`), so we ship the cleanest, strongest verified checkpoint.
+
+![DeltaMix V6_clean vs Anima-Gem-3.8B v1 Comparison](assets/v1_compare_vs_v6clean.jpg)
+
+---
+
+## Files in This Repository
+
+| Path | Size | Format / Notes |
+|---|---:|---|
+| **`Anima-Gem-3.8B-v1.safetensors`** | `8,809,227,678` bytes (`8.81 GB`) | **Recommended (`v1`)** — BF16, verified **1,358 keys** (`anima.3-8B-v2` single-file bundle: 52L transformer + native `llm_adapter` + 190-tensor Semantic Connector v2).<br>SHA256: `{{V1_SHA256}}` · AutoV2: `{{V1_AUTOV2}}` |
+| `assets/` | `~4 MB` | Showcase collage, side-by-side benchmark comparison, and Steppe 2.0 4MP crop sheet. |
+| `LICENSE.md` | `18 KB` | CircleStone Labs Non-Commercial License v1.2. |
+
+Required shared components (download once):
+- **4B Text Encoder:** [`qwen35_4b.safetensors`](https://huggingface.co/lylogummy/Anima-3.8B/resolve/main/text_encoders/qwen35_4b.safetensors) → `ComfyUI/models/text_encoders/`
+- **VAE:** [`qwen_image_vae.safetensors`](https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files/vae/qwen_image_vae.safetensors) → `ComfyUI/models/vae/`
+
+---
+
+## Quick Start
+
+### ComfyUI (Recommended)
+1. Install **[`GumGum10/comfyui-anima-3-8B`](https://github.com/GumGum10/comfyui-anima-3-8B)** into `ComfyUI/custom_nodes/` and install its requirements (`pip install -r requirements.txt`).
+2. Put `Anima-Gem-3.8B-v1.safetensors` into `ComfyUI/models/diffusion_models/`.
+3. Put `qwen35_4b.safetensors` into `ComfyUI/models/text_encoders/` and `qwen_image_vae.safetensors` into `ComfyUI/models/vae/`.
+4. Use the **`Anima 3.8B`** loader nodes from `comfyui-anima-3-8B` (with `qwen35_4b` CLIP). **No separate connector file or attach node is needed** — the 190-tensor Semantic Connector v2 is already embedded inside `Anima-Gem-3.8B-v1.safetensors`.
+5. **Precision tip — use `bf16` (NOT `fp16`)!** All native weights and norms are `bfloat16`. Running in `bf16` is **~8–10% faster** on Ampere/Ada/Blackwell GPUs than `fp16` and avoids half-precision overflow in the 52-layer attention/norm stack.
+
+### SD WebUI Forge Neo
+- Place `Anima-Gem-3.8B-v1.safetensors` in `models/Stable-diffusion/`, select `qwen35_4b.safetensors` as Text Encoder and `qwen_image_vae.safetensors` as VAE, and run with `bf16`.
+
+### Recommended Generation Settings
+- **Sampler / Scheduler:** `res_multistep` + `beta` *(also works nicely with `euler` + `sgm_uniform` or `er_sde` + `simple`)*
+- **Steps:** `24–35` (`30` default for all benchmarks; looks great even at `24` steps!)
+- **CFG:** `4.5–5.5` (`5.0` default)
+- **Resolutions:** `896×1152`, `1024×1024`, `1152×896`, `832×1216`, `1216×832`, `1280×768`, `1280×704`
+- **Negative Prompt:**
+  - **Minimal (works out of the box!):** `worst quality, low quality`
+  - **Standard (cleanest hands & artifacts):**
+    ```text
+    worst quality, low quality, blurry, jpeg artifacts, watermark, signature, bad anatomy, bad hands, extra fingers, deformed eyes
+    ```
+  - *(Note: intentionally omit `text` from your negative prompt when generating signs, logos, or speech bubbles!)*
+
+### Prompting Tips
+- `Qwen3.5-4B` excels at **structured natural-language descriptions combined with Danbooru/character/`@artist` tags**.
+- Putting a short `Description:` block after quality / `@artist` tags works very well for complex spatial layouts, multi-character interactions, and exact quoted text (e.g., `a sign reading "HOT COFFEE"`).
+- Supports `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) and [animadex.net](https://animadex.net/).
+
+---
+
+## Bonus: Instant 4MP Upscaling in ~0.4s with Steppe 2.0
+
+Because Anima-3.8B uses the **Wan 2.1 VAE** latent space (`qwen_image_vae`), you can drop **[ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe)** (`Steppe 2.0`) directly between `KSampler` and `VAEDecode` for a **1-step 2× latent upscale to ~4MP** with zero face drift and zero ESRGAN over-sharpening:
+
+| Decode / Upscale Path (exact same `Anima-Gem-3.8B v1` latent) | Time (Blackwell) | Output | Notes |
+|---|---:|---:|---|
+| Native `qwen_image_vae` (`1×`) | `156 ms` | `~1 MP` | Crisp 2D baseline |
+| **`Steppe-Wan2.1` (`200M`, 1-step `2×`) → `qwen_image_vae`** | **`416 ms`** | **`~4 MP`** | **Recommended 4MP path** — 1 extra node, 1 tiny 200M file, preserves pure 2D vibe & smooth vector-like lineart |
+| `Wan2.1→AyVAE-2D` → `Steppe-AyVAE-2D` (`500M`, `2×`) → `AyVAE-2D` | `665 ms` | `~4 MP` | `+6.9%` sharper 4MP edges on thick cel-shaded lineart |
+
+<details>
+<summary><strong>Click to view 1:1 4MP pixel zoom crops (Lanczos 2× vs. AyVAE 1× vs. Steppe-Wan2.1 2× vs. Steppe-AyVAE-2D 2×)</strong></summary>
+
+![Steppe 2.0 1:1 4MP Zoom Crops on Anima-Gem-3.8B v1](assets/v1_steppe2_4mp_crops.jpg)
+
+</details>
+
+---
+
+## Benchmarks
+
+All 3.8B evaluations run in a single ComfyUI session (`res_multistep` + `beta`, `steps=30`, `CFG=5.0`, `bf16`, identical seeds per prompt) and are scored by position-debiased blind pairwise judging + continuous expected-value scoring via **`gemini-decision-2`**.
+
+### 1. Definitive 24-Prompt Held-Out Final Showdown
+- **Group L (8 prompts):** All 8 official `lylogummy/Anima-3.8B` public README prompts (signs, mirror room, kanji calligraphy, 3-girl cafe, anime pairs, dynamic action).
+- **Group C (8 prompts):** 8 `lilting.ch` camera/composition & 4-girl rock band adherence presets.
+- **Group D (8 prompts):** 8 held-out pure-2D anime, multi-line typography (`"NITRO-FUEL"`, `"OPEN"`, `"HOT COFFEE"`), bare-negative portrait/dark, and held-out `@artist` (`@mika pikazo`, `@ask`) tests.
+
+| Model | ALL (24) | Group L (8) | Group C (8) | Group D (8) | 2D Craft | Prompt Adh | Face/Eyes | Artf ↓ | 2.5D ↓ | Blind H2H vs. `V6_clean` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `DeltaMix 3.8 1.1 V6_clean` | `0.3825` | `0.3405` | `0.5097` | `0.2975` | `0.614` | `0.736` | `0.664` | `0.448` | `0.133` | ref |
+| **`Anima-Gem-3.8B v1` (`ta_gem65_v645`, shipped)** | **`0.4362`** | **`0.3944`** | **`0.5289`** | **`0.3854`** | **`0.638`** | **`0.778`** | **`0.686`** | **`0.388`** | **`0.090`** | **`15W / 6T / 3L (+0.2418)`** |
+| *Ablation: `v1 + 0.5× RL` (`rl_soup_half`)* | `0.4375` | `0.4051` | `0.5215` | `0.3860` | `0.637` | `0.778` | `0.681` | `0.379` | `0.095` | `13W / 8T / 3L (+0.2356)` *(lost to `v1` `-0.0286`)* |
+| *Ablation: `v1 + 1.0× RL` (`rl_soup_40_80`)* | `0.4236` | `0.3621` | `0.5358` | `0.3728` | `0.628` | `0.782` | `0.680` | `0.405` | `0.101` | `12W / 10T / 2L (+0.2054)` *(lost to `v1` `-0.0049`)* |
+
+Per-group blind H2H of **`Anima-Gem-3.8B v1`** vs. `DeltaMix V6_clean`:
+- **Group L (`lylogummy`):** **`5W / 2T / 1L` (`+0.2788`)**
+- **Group C (`lilting.ch`):** **`4W / 3T / 1L` (`+0.1598`)**
+- **Group D (`daily 2D / text / bare-neg`):** **`6W / 1T / 1L` (`+0.2868`)**
+
+### 2. Cross-Architecture Progression (12-Prompt 3.8B Core Suite)
+
+| Checkpoint | Architecture | Composite (12) | 2D | Adh | Face | Anat ↓ | 2.5D ↓ | Blind H2H |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `Anima-3.8B-v1.1` *(raw base)* | 52L (`Qwen3.5-4B`) | `0.2297` | `0.441` | `0.697` | `0.541` | `0.272` | `0.198` | — |
+| `DeltaMix 3.8 1.1 V6_clean` | 52L (`Qwen3.5-4B`) | `0.3633` | `0.576` | `0.802` | `0.647` | `0.224` | `0.200` | `v1` wins `4W/7T/1L (+0.0968)` |
+| `Anima-Gem-2.9B v3` | 40L (`Qwen3-0.6B`) | — | — | — | — | — | — | `v1` wins **`7W/3T/2L (+0.1948)`** |
+| **`Anima-Gem-3.8B v1` (`ta_gem65_v645`)** | **52L (`Qwen3.5-4B`)** | **`0.4177`** | **`0.592`** | **`0.816`** | **`0.676`** | **`0.202`** | **`0.144`** | **Beats every baseline** |
+
+---
+
+## Known Limitations
+
+- **VRAM & speed:** At 52 layers + `Qwen3.5-4B`, `Anima-3.8B` is heavier than 2.9B (`8.81 GB` diffusion checkpoint + `Qwen3.5-4B` TE). Use `bf16` (or GGUF/FP8 quantization on 8–12 GB cards) and ComfyUI's built-in smart offloading.
+- **Derivative lineage:** `Anima-Gem-3.8B v1` is a shelf-aware task-arithmetic merge combining `Anima-Gem-2.9B v3`, `_Luner_`'s `DeltaMix 3.8 1.1 V6_clean`, and `lylogummy/Anima-3.8B-v1.1`.
+- **2B / 2.9B LoRA compatibility:** 52-layer `Anima-3.8B` checkpoints require 3.8B-compatible LoRAs (or partial-layer LoRA loaders) rather than standard 28-layer 2B LoRAs.
+- **Dense text & small background hands:** Major signage (`"OPEN"`, `"HOT COFFEE"`, `"NITRO-FUEL"`, `"ANIMA 3.8B"`) is dramatically stronger than 2.9B, though tiny secondary labels in crowded scenes can still occasionally misspell a letter.
+
+---
+
+## License & Acknowledgements
+
+- Released under the **[CircleStone Labs Non-Commercial License v1.2](LICENSE.md)** as a derivative model. The non-commercial restriction applies to model weights (and certain hosted services); generated images may be used commercially under its terms.
+  > The CircleStone Model is licensed by CircleStone Labs LLC under the CircleStone Non-Commercial License. Copyright CircleStone Labs LLC.
+- This is an independent community release and is **not** an official CircleStone Labs product, nor endorsed or verified by CircleStone Labs.
+- Built on NVIDIA Cosmos (`nvidia/Cosmos-Predict2-2B-Text2Image`); the [NVIDIA Open Model License Agreement](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/) also applies to derivative models.
+- **Huge thanks & credits:**
+  - **`_Luner_` (Ajax)** — **[_Luner_ on Civitai](https://civitai.com/user/_Luner_)** for **`DeltaMix 3.8 1.1 V6_clean`** (52-layer structural backbone & `G2_52` blocks — huge thank you for permission and feedback!)
+  - **`lylogummy`** — **[lylogummy/Anima-3.8B-v1.1](https://huggingface.co/lylogummy/Anima-3.8B-v1.1)** (52-layer `Anima-3.8B` architecture, `Qwen3.5-4B` integration, native `llm_adapter` & Semantic Connector v2)
+  - **`GumGum10`** — **[GumGum10/comfyui-anima-3-8B](https://github.com/GumGum10/comfyui-anima-3-8B)** (ComfyUI `anima.3-8B-v2` single-file loader & Semantic Connector v2 support)
+  - **`silvermoong`** — **[SilvermoonMix-Anima-Evolved](https://huggingface.co/silvermoong/SilvermoonMix-Anima-Evolved)** (upstream lineage via `Anima-Gem-2.9B v3`)
+  - **`Gazingstars123`** — **[Anima-2.9B](https://huggingface.co/Gazingstars123/Anima-2.9B)** (40-layer intermediate expansion)
+  - **`CircleStone Labs LLC`** — **[circlestone-labs/Anima](https://huggingface.co/circlestone-labs/Anima)** (original Anima model & VAE)
+  - **`TensorForger`** — **[ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe)** (`Steppe 2.0` 1-step 2× latent upscaler)
+  - Artist/character indexes: [anima.mooshieblob.com](https://anima.mooshieblob.com/) & [animadex.net](https://animadex.net/)
