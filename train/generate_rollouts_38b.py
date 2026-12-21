@@ -512,8 +512,9 @@ def main() -> None:
             fut = score_pool.submit(
                 reward_engine.score_batch,
                 [(p, coarse_prompt) for p in rollout_paths],
-                args.workers,
-                True,
+                max_workers=args.workers,
+                max_side=1024,
+                ignore_errors=True,
             )
             pending_score = (item, rollout_paths, n_coarse, dt_gen, fut)
 

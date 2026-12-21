@@ -632,7 +632,14 @@ def eval_and_export_38b(
         rows = {}
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
             futs = {
-                pool.submit(engine.compare_pair, cand_dir / f"{it['id']}.png", base_dir / f"{it['id']}.png", it["prompt"], True): it
+                pool.submit(
+                    engine.compare_pair,
+                    cand_dir / f"{it['id']}.png",
+                    base_dir / f"{it['id']}.png",
+                    it["prompt"],
+                    debiased_swap=True,
+                    max_side=896,
+                ): it
                 for it in EVAL_PROMPTS_12
             }
             for fut, it in futs.items():

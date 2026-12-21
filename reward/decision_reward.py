@@ -601,6 +601,8 @@ class DecisionRewardEngine:
         ignore_errors: bool = False,
     ) -> List[Optional[RewardResult]]:
         """Score a batch of (image, prompt) items concurrently."""
+        if isinstance(max_side, bool) or max_side < 128:
+            raise ValueError(f"Invalid max_side={max_side!r}; pass ignore_errors as a keyword arg.")
         results: List[Optional[RewardResult]] = [None] * len(items)
         with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as pool:
             futs = {
