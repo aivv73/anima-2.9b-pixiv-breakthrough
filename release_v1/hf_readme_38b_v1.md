@@ -56,7 +56,7 @@ tags:
 
 | Path | Size | Format / Notes |
 |---|---:|---|
-| **`Anima-Gem-3.8B-v1.safetensors`** | `8,809,227,678` bytes (`8.81 GB`) | **Recommended (`v1`)** — BF16, verified **1,358 keys** (`anima.3-8B-v2` single-file bundle: 52L transformer + native `llm_adapter` + 190-tensor Semantic Connector v2).<br>SHA256: `{{V1_SHA256}}` · AutoV2: `{{V1_AUTOV2}}` |
+| **`Anima-Gem-3.8B-v1.safetensors`** | `8,809,227,678` bytes (`8.81 GB`) | **Recommended (`v1`)** — BF16, verified **1,358 keys** (`anima.3-8B-v2` single-file bundle: 52L transformer + native `llm_adapter` + 190-tensor Semantic Connector v2).<br>SHA256: `edb227fa8283d4f6fc597070207f12420043fd62be246dd06436f4ec2a4ff8c2` · AutoV2: `EDB227FA82` |
 | `assets/` | `~4 MB` | Showcase collage, side-by-side benchmark comparison, and Steppe 2.0 4MP crop sheet. |
 | `LICENSE.md` | `18 KB` | CircleStone Labs Non-Commercial License v1.2. |
 
