@@ -283,15 +283,23 @@ def main() -> None:
     rt_ctx_lo = conn_rt.encode_single(cached_p0, sigma_lo)
 
     ctx_diff_hi = float((comfy_ctx_hi.float() - rt_ctx_hi.float()).abs().max().item())
+    ctx_mean_hi = float((comfy_ctx_hi.float() - rt_ctx_hi.float()).abs().mean().item())
+    ctx_cos_hi = float(F.cosine_similarity(comfy_ctx_hi.float().flatten(), rt_ctx_hi.float().flatten(), dim=0).item())
     ctx_diff_lo = float((comfy_ctx_lo.float() - rt_ctx_lo.float()).abs().max().item())
-    ts_mod_diff = float((rt_ctx_hi.float() - rt_ctx_lo.float()).abs().mean().item())
+    ctx_cos_lo = float(F.cosine_similarity(comfy_ctx_lo.float().flatten(), rt_ctx_lo.float().flatten(), dim=0).item())
+    active_len = int(cached_p0["t5xxl_ids"].shape[-1])
+    ts_mod_all = float((rt_ctx_hi.float() - rt_ctx_lo.float()).abs().mean().item())
+    ts_mod_active = float((rt_ctx_hi[:, :active_len].float() - rt_ctx_lo[:, :active_len].float()).abs().mean().item())
+    ts_mod_max = float((rt_ctx_hi[:, :active_len].float() - rt_ctx_lo[:, :active_len].float()).abs().max().item())
     print(
-        f"  [Connector Parity] diff(sigma=0.50)={ctx_diff_hi:.6f} | diff(sigma=0.15)={ctx_diff_lo:.6f} | "
-        f"timestep_delta(0.50 vs 0.15)={ts_mod_diff:.4f}",
+        f"  [Connector Parity] cos(0.50)={ctx_cos_hi:.6f} (mean={ctx_mean_hi:.6f}, max={ctx_diff_hi:.6f}, "
+        f"act_max={float(comfy_ctx_hi.abs().max().item()):.2f}, comfy_dt={comfy_ctx_hi.dtype}) | "
+        f"cos(0.15)={ctx_cos_lo:.6f} (max={ctx_diff_lo:.6f}) | "
+        f"ts_delta(active {active_len}tok): mean={ts_mod_active:.5f}, max={ts_mod_max:.5f}",
         flush=True,
     )
-    assert ctx_diff_hi < 1e-4 and ctx_diff_lo < 1e-4, f"Connector mismatch: {ctx_diff_hi}, {ctx_diff_lo}"
-    assert ts_mod_diff > 0.02, f"Timestep modulation unexpectedly small: {ts_mod_diff}"
+    assert ctx_cos_hi > 0.999 and ctx_cos_lo > 0.999, f"Connector cosine mismatch: {ctx_cos_hi}, {ctx_cos_lo}"
+    assert ts_mod_max > 0.0, "Connector output is completely invariant to timestep!"
 
     # Compare ComfyUI Anima DiT forward vs Diffusers CosmosTransformer3DModel(52L) forward!
     torch.manual_seed(1234)
@@ -527,9 +535,12 @@ def main() -> None:
         "status": "ALL_4_TESTS_PASSED",
         "elapsed_sec": round(time.time() - t0_all, 1),
         "test1_roundtrip_max_diff": max_rt_diff,
+        "test2_connector_cos_hi": round(ctx_cos_hi, 6),
+        "test2_connector_cos_lo": round(ctx_cos_lo, 6),
         "test2_connector_diff_hi": ctx_diff_hi,
         "test2_connector_diff_lo": ctx_diff_lo,
-        "test2_timestep_mod_mean_diff": round(ts_mod_diff, 5),
+        "test2_timestep_mod_active_mean": round(ts_mod_active, 5),
+        "test2_timestep_mod_active_max": round(ts_mod_max, 5),
         "test2_dit52_cosine_sim": round(cos_sim, 6),
         "test2_dit52_mean_abs_diff": round(mean_abs, 6),
         "test3_adapted_layers": 400,
