@@ -153,12 +153,22 @@ def infer_num_layers_from_comfyui(comfy_sd: Dict[str, torch.Tensor]) -> int:
     return max_idx + 1
 
 
+def detect_comfy_prefix(comfy_sd: Dict[str, torch.Tensor]) -> str:
+    """Detect the top-level key prefix used by a ComfyUI Anima checkpoint (`net.`, `model.diffusion_model.`, `diffusion_model.`, or ``)."""
+    for k in comfy_sd:
+        for pref in _COMFY_PREFIXES:
+            if k.startswith(pref):
+                return pref
+    return ""
+
+
 def convert_state_dicts_to_comfyui(
     transformer_sd: Dict[str, torch.Tensor],
     llm_adapter_sd: Dict[str, torch.Tensor],
     dtype: torch.dtype = torch.bfloat16,
     expected_layers: Optional[int] = None,
     include_pos_embedder: bool = True,
+    comfy_prefix: str = "net.",
 ) -> Dict[str, torch.Tensor]:
     out: Dict[str, torch.Tensor] = {}
 
@@ -168,8 +178,8 @@ def convert_state_dicts_to_comfyui(
     for k, v in transformer_sd.items():
         if k.startswith("rope.") or k.startswith("pos_embed."):
             continue
-        ck = map_transformer_key(k)
-        out[ck] = v.detach().to(device="cpu", dtype=dtype).contiguous()
+        bare_ck = _strip_comfy_prefix(map_transformer_key(k))
+        out[f"{comfy_prefix}{bare_ck}"] = v.detach().to(device="cpu", dtype=dtype).contiguous()
 
     expected_tf = len(NON_BLOCK_MAP) + expected_layers * len(BLOCK_SUFFIX_MAP)
     if len(out) != expected_tf:
@@ -178,10 +188,11 @@ def convert_state_dicts_to_comfyui(
         )
 
     for k, v in llm_adapter_sd.items():
-        out[f"net.llm_adapter.{k}"] = v.detach().to(device="cpu", dtype=dtype).contiguous()
+        out[f"{comfy_prefix}llm_adapter.{k}"] = v.detach().to(device="cpu", dtype=dtype).contiguous()
 
     if include_pos_embedder:
-        out.update(build_pos_embedder_buffers(dtype=dtype))
+        for pk, pv in build_pos_embedder_buffers(dtype=dtype).items():
+            out[f"{comfy_prefix}{_strip_comfy_prefix(pk)}"] = pv
     return out
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import gc
 import json
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -41,6 +42,7 @@ from train.connector_v2_bridge import (
 from train.convert_to_comfyui import (
     build_cosmos_transformer_from_comfyui,
     convert_state_dicts_to_comfyui,
+    detect_comfy_prefix,
 )
 from train.riemannion import (
     G1_52_BLOCKS,
@@ -64,10 +66,19 @@ def main() -> None:
     tmp_dir = Path("/tmp/anima_38b_smoke")
     tmp_dir.mkdir(parents=True, exist_ok=True)
 
-    v6_clean_path = drive_base / "DeltaMix_3.8B_Q35_V6_clean.safetensors"
-    conn_path = drive_base / "anima_connector_only.safetensors"
-    assert v6_clean_path.exists(), f"Missing {v6_clean_path}"
-    assert conn_path.exists(), f"Missing {conn_path}"
+    v6_clean_drive = drive_base / "DeltaMix_3.8B_Q35_V6_clean.safetensors"
+    conn_drive = drive_base / "anima_connector_only.safetensors"
+    assert v6_clean_drive.exists(), f"Missing {v6_clean_drive}"
+    assert conn_drive.exists(), f"Missing {conn_drive}"
+
+    # Stage onto fast local SSD once so repeated reads don't stall on Drive FUSE
+    v6_clean_path = tmp_dir / v6_clean_drive.name
+    conn_path = tmp_dir / conn_drive.name
+    if not v6_clean_path.exists():
+        print("Copying V6_clean & connector from Drive to local /tmp SSD...", flush=True)
+        shutil.copy2(v6_clean_drive, v6_clean_path)
+    if not conn_path.exists():
+        shutil.copy2(conn_drive, conn_path)
 
     # Symlink into ComfyUI models dirs
     dm_dir = comfy_dir / "models" / "diffusion_models"
@@ -106,6 +117,9 @@ def main() -> None:
     # TEST 1: Exact 52L Round-Trip (ComfyUI -> Diffusers -> ComfyUI)
     # =========================================================================
     print("\n=== [TEST 1] 52L Round-Trip Fidelity ===", flush=True)
+    orig_sd = load_file(str(v6_clean_path), device="cpu")
+    orig_prefix = detect_comfy_prefix(orig_sd)
+    print(f"  Detected V6_clean prefix: {orig_prefix!r} ({len(orig_sd)} keys, sample={next(iter(orig_sd))!r})", flush=True)
     transformer, la_sd, n_layers = build_cosmos_transformer_from_comfyui(
         v6_clean_path, base_tf_cfg, dtype=torch.bfloat16
     )
@@ -116,8 +130,8 @@ def main() -> None:
         dtype=torch.bfloat16,
         expected_layers=52,
         include_pos_embedder=False,
+        comfy_prefix=orig_prefix,
     )
-    orig_sd = load_file(str(v6_clean_path), device="cpu")
     assert set(roundtrip_sd.keys()) == set(orig_sd.keys()), (
         f"Key mismatch: missing={len(set(orig_sd)-set(roundtrip_sd))}, extra={len(set(roundtrip_sd)-set(orig_sd))}"
     )
@@ -467,6 +481,7 @@ def main() -> None:
         dtype=torch.bfloat16,
         expected_layers=52,
         include_pos_embedder=False,
+        comfy_prefix=orig_prefix,
     )
     save_file(comfy_sd, str(smoke_ckpt), metadata={"format": "pt"})
     del clean_tf, comfy_sd, base_tf_cpu, deltas
