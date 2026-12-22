@@ -6,7 +6,7 @@ language:
   - en
 base_model:
   - lylogummy/Anima-3.8B-v1.1
-  - zamay/Anima-Gem-2.9B
+  - aivv73/Anima-Gem-2.9B
   - circlestone-labs/Anima
 library_name: diffusion-single-file
 pipeline_tag: text-to-image
@@ -26,6 +26,8 @@ tags:
 
 # Anima-Gem-3.8B (`v1`)
 
+[![Live Demo](https://img.shields.io/badge/🤗%20Live%20Demo-ZeroGPU%20Space-ffd21e?style=flat-square)](https://huggingface.co/spaces/hugging-apps/anima-gem-3-8b) [![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--3.8B-1971c2?style=flat-square)](https://civitai.com/models/3090449) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
+
 **Pure 2D Japanese Pixiv anime** checkpoint on the 52-layer **Anima-3.8B** architecture (`CosmosTransformer3DModel 52L` + **`Qwen3.5-4B`** + **Semantic Connector v2** + `AnimaLLMAdapter` + Wan 2.1 VAE).
 
 > **All-in-one `anima.3-8B-v2` single-file bundle (`8.81 GB`, `1,358` BF16 keys):** includes the 52-layer transformer, the native `Anima-3.8B-v1.1` `llm_adapter`, and the **190-tensor Semantic Connector v2** inside one `.safetensors` file — **no separate connector file or attach node required** in `comfyui-anima-3-8B` or Forge Neo.
@@ -37,7 +39,7 @@ tags:
 ## Highlights
 
 - **Shelf-Aware Task-Arithmetic Merge (`ta_gem65_v645`):**
-  - Combines the pure-2D Pixiv craft, crisp cel-shading, and zero-plastic discipline of **[`Anima-Gem-2.9B v3`](https://huggingface.co/zamay/Anima-Gem-2.9B)** with the 52-layer structural backbone, multi-character reasoning, and typography of **[_Luner_ (Ajax)](https://civitai.com/user/_Luner_)**'s **`DeltaMix 3.8 1.1 V6_clean`** over the native **[`lylogummy/Anima-3.8B-v1.1`](https://huggingface.co/lylogummy/Anima-3.8B-v1.1)** anchor:
+  - Combines the pure-2D Pixiv craft, crisp cel-shading, and zero-plastic discipline of **[`Anima-Gem-2.9B v3`](https://huggingface.co/aivv73/Anima-Gem-2.9B)** with the 52-layer structural backbone, multi-character reasoning, and typography of **[_Luner_ (Ajax)](https://civitai.com/user/_Luner_)**'s **`DeltaMix 3.8 1.1 V6_clean`** over the native **[`lylogummy/Anima-3.8B-v1.1`](https://huggingface.co/lylogummy/Anima-3.8B-v1.1)** anchor:
     - **40 shared blocks (`stem_52` 28L + `G1_52` 12L):** `0.65 · Anima-Gem-2.9B-v3 + 0.45 · DeltaMix-V6_clean − 0.10 · Anima-3.8B-v1.1` (`v1.1 + 0.65·ΔGem + 0.45·ΔV6`)
     - **12 upper 3.8B blocks (`G2_52`):** `100%` `DeltaMix-V6_clean` (untouched — preserves full 52-layer composition & text fidelity)
     - **`llm_adapter` & `Semantic Connector v2` (`190` tensors):** `100%` untouched native `lylogummy/Anima-3.8B-v1.1`
@@ -177,6 +179,14 @@ Per-group blind H2H of **`Anima-Gem-3.8B v1`** vs. `DeltaMix V6_clean`:
 - **Derivative lineage:** `Anima-Gem-3.8B v1` is a shelf-aware task-arithmetic merge combining `Anima-Gem-2.9B v3`, `_Luner_`'s `DeltaMix 3.8 1.1 V6_clean`, and `lylogummy/Anima-3.8B-v1.1`.
 - **2B / 2.9B LoRA compatibility:** Because `Anima-3.8B` has 52 interleaved blocks, standard 28-block (2B) or 40-block (2.9B) LoRAs must be loaded through a block remapper (see **Using 2B & 2.9B LoRAs on Anima-Gem-3.8B** above).
 - **Dense text & small background hands:** Major signage (`"OPEN"`, `"HOT COFFEE"`, `"NITRO-FUEL"`, `"ANIMA 3.8B"`) is dramatically stronger than 2.9B, though tiny secondary labels in crowded scenes can still occasionally misspell a letter.
+
+---
+
+## Support Development / 開発支援
+
+All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Turbo LoRA 4–8 steps**, **Anima-Gem-3.8B v2**, and ecosystem patches) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
+
+> **日本語:** Anima-Gemシリーズのモデル・INT8版・Turbo LoRAはすべて無料公開を続けます。次期モデル学習用のGPUレンタル費用へのご支援は **[Boosty (`boosty.to/aivv73`)](https://boosty.to/aivv73)** よりお願いいたします（※海外カード決済時は通貨を **USD** に設定してください）。
 
 ---
 

@@ -607,8 +607,8 @@ def verify_in_comfyui(comfy_dir: Path, lora_path: Path, out_dir: Path) -> None:
 
         _link("circlestone-labs/Anima", "split_files/text_encoders/qwen_3_06b_base.safetensors", te_dir)
         _link("circlestone-labs/Anima", "split_files/vae/qwen_image_vae.safetensors", vae_dir)
-        p_bf16 = _link("zamay/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3.safetensors", dm_dir)
-        p_int8 = _link("zamay/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3-int8.safetensors", dm_dir)
+        p_bf16 = _link("aivv73/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3.safetensors", dm_dir)
+        p_int8 = _link("aivv73/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3-int8.safetensors", dm_dir)
 
         dst_lora = lora_dir / lora_path.name
         if dst_lora.exists() or dst_lora.is_symlink():
@@ -717,7 +717,7 @@ def main() -> None:
     print(f"[Turbo 2.9B] GPU: {torch.cuda.get_device_name(0)} | out_dir={out_dir}", flush=True)
 
     # 1. Load exact Anima-Gem-2.9B v3 checkpoint into Diffusers pipeline
-    ckpt_v3 = hf_hub_download("zamay/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3.safetensors")
+    ckpt_v3 = hf_hub_download("aivv73/Anima-Gem-2.9B", "Anima-Gem-2.9B-v3.safetensors")
     pipe = load_anima_pipeline(
         model_id="CalamitousFelicitousness/Anima-2.9B-Preview-v1-Diffusers",
         comfy_ckpt=ckpt_v3,

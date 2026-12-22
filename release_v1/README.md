@@ -27,7 +27,9 @@ tags:
 
 # Anima-Gem-2.9B (`v3`, `v2` & `v1.1`)
 
-> **NEW — Looking for the 52-layer `Qwen3.5-4B` flagship?** Check out **[`zamay/Anima-Gem-3.8B`](https://huggingface.co/zamay/Anima-Gem-3.8B)** — our new all-in-one single-file (`8.81 GB`) `Anima-3.8B` release with `Qwen3.5-4B` + embedded Semantic Connector v2, winning **`15W / 6T / 3L (+0.242)`** vs. `DeltaMix V6_clean` and **`7W / 3T / 2L (+0.195)`** vs. `Anima-Gem-2.9B v3`!
+[![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--2.9B-1971c2?style=flat-square)](https://civitai.com/models/3086582) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
+
+> **NEW — Looking for the 52-layer `Qwen3.5-4B` flagship?** Check out **[`aivv73/Anima-Gem-3.8B`](https://huggingface.co/aivv73/Anima-Gem-3.8B)** — our new all-in-one single-file (`8.81 GB`) `Anima-3.8B` release with `Qwen3.5-4B` + embedded Semantic Connector v2, winning **`15W / 6T / 3L (+0.242)`** vs. `DeltaMix V6_clean` and **`7W / 3T / 2L (+0.195)`** vs. `Anima-Gem-2.9B v3`!
 
 **Pure 2D Japanese Pixiv anime** post-training family on the 40-layer **Anima-2.9B** architecture (`CosmosTransformer3DModel` + `Qwen3-0.6B` + `AnimaLLMAdapter` + Wan VAE).
 
@@ -242,7 +244,7 @@ from diffusers import AutoencoderKLWan, CosmosTransformer3DModel, FlowMatchEuler
 from huggingface_hub import snapshot_download
 from transformers import AutoModel, AutoTokenizer, T5TokenizerFast
 
-repo_dir = Path(snapshot_download("zamay/Anima-Gem-2.9B", allow_patterns=["diffusers_merged/*"]))
+repo_dir = Path(snapshot_download("aivv73/Anima-Gem-2.9B", allow_patterns=["diffusers_merged/*"]))
 d = repo_dir / "diffusers_merged"
 
 def load_mod(name, path):
@@ -266,6 +268,14 @@ pipe = pipe_mod.AnimaTextToImagePipeline(
 ```
 
 </details>
+
+---
+
+## Support Development / 開発支援
+
+All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Turbo LoRA 4–8 steps**, **Anima-Gem-3.8B v2**, and ecosystem patches) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
+
+> **日本語:** Anima-Gemシリーズのモデル・INT8版・Turbo LoRAはすべて無料公開を続けます。次期モデル学習用のGPUレンタル費用へのご支援は **[Boosty (`boosty.to/aivv73`)](https://boosty.to/aivv73)** よりお願いいたします（※海外カード決済時は通貨を **USD** に設定してください）。
 
 ---
 
