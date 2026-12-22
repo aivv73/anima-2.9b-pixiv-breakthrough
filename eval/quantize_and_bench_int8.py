@@ -20,6 +20,7 @@ to `/content/drive/MyDrive/anima_waifu_breakthrough/int8_bench/`.
 
 from __future__ import annotations
 
+import argparse
 import gc
 import hashlib
 import json
@@ -241,6 +242,21 @@ def run_bench_29b(comfy_dir: Path, models_map: Dict[str, Path], out_dir: Path) -
     mm.unload_all_models()
     mm.soft_empty_cache()
 
+    # Work around upstream GumGum10/comfyui-anima-3-8B v2.py bug where mixed_precision_ops
+    # (used by comfy_quant INT8/FP8/NVFP4) is passed to QualityAnchoredSemanticConnectorV2,
+    # whose ProgressiveQwen35CrossAdapter._has_unmaterialized_parameters() checks
+    # `hasattr(m, "weight") and m.weight is None` (missing the `not hasattr(m, "weight")` case!).
+    pca_mod = sys.modules[f"{pkg.__name__}.progressive_cross_adapter"]
+    def _fixed_has_unmat(self) -> bool:
+        for m in self.modules():
+            if isinstance(m, torch.nn.Linear) or type(m).__name__ == "Linear":
+                if not hasattr(m, "weight") or m.weight is None:
+                    return True
+            elif hasattr(m, "weight") and m.weight is None:
+                return True
+        return False
+    pca_mod.ProgressiveQwen35CrossAdapter._has_unmaterialized_parameters = _fixed_has_unmat
+
     arms = ["bf16", "int8_rowwise", "int8_convrot"]
     imgs: Dict[str, Dict[str, Image.Image]] = {a: {} for a in arms}
     stats: Dict[str, Any] = {}
@@ -350,6 +366,21 @@ def run_bench_38b(comfy_dir: Path, models_map: Dict[str, Path], out_dir: Path) -
     mm.unload_all_models()
     mm.soft_empty_cache()
 
+    # Work around upstream GumGum10/comfyui-anima-3-8B v2.py bug where mixed_precision_ops
+    # (used by comfy_quant INT8/FP8/NVFP4) is passed to QualityAnchoredSemanticConnectorV2,
+    # whose ProgressiveQwen35CrossAdapter._has_unmaterialized_parameters() checks
+    # `hasattr(m, "weight") and m.weight is None` (missing the `not hasattr(m, "weight")` case!).
+    pca_mod = sys.modules[f"{pkg.__name__}.progressive_cross_adapter"]
+    def _fixed_has_unmat(self) -> bool:
+        for m in self.modules():
+            if isinstance(m, torch.nn.Linear) or type(m).__name__ == "Linear":
+                if not hasattr(m, "weight") or m.weight is None:
+                    return True
+            elif hasattr(m, "weight") and m.weight is None:
+                return True
+        return False
+    pca_mod.ProgressiveQwen35CrossAdapter._has_unmaterialized_parameters = _fixed_has_unmat
+
     arms = ["bf16", "int8_rowwise", "int8_convrot"]
     imgs: Dict[str, Dict[str, Image.Image]] = {a: {} for a in arms}
     stats: Dict[str, Any] = {}
@@ -457,6 +488,10 @@ def sha256_file(path: Path) -> str:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--skip-29b", action="store_true", help="Skip 2.9B benchmark (still exports winning 2.9B int8_convrot to Drive)")
+    args = ap.parse_args()
+
     t0_all = time.time()
     os.environ["HF_HUB_ENABLE_HF_TRANSFER"] = "1"
     comfy_dir = Path("/content/ComfyUI")
@@ -469,7 +504,7 @@ def main() -> None:
 
     gpu_name = torch.cuda.get_device_name(0)
     vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
-    print(f"GPU: {gpu_name} ({vram_gb:.1f} GB)", flush=True)
+    print(f"GPU: {gpu_name} ({vram_gb:.1f} GB) | skip_29b={args.skip_29b}", flush=True)
 
     # Setup ComfyUI symlinks for shared TE/VAE
     for d in (comfy_dir / "models" / "diffusion_models", comfy_dir / "models" / "text_encoders", comfy_dir / "models" / "vae"):
@@ -494,24 +529,29 @@ def main() -> None:
     bf16_38b = Path(hf_hub_download("zamay/Anima-Gem-3.8B", "Anima-Gem-3.8B-v1.safetensors"))
 
     # Quantize to official ComfyUI INT8 formats on fast local SSD
-    print("\n=== Quantizing Anima-Gem-2.9B v3 & Anima-Gem-3.8B v1 to native ComfyUI INT8 ===", flush=True)
+    print("\n=== Quantizing to native ComfyUI INT8 ===", flush=True)
     q_29b_row = models_tmp / "Anima-Gem-2.9B-v3-int8-rowwise.safetensors"
     q_29b_rot = models_tmp / "Anima-Gem-2.9B-v3-int8-convrot.safetensors"
     q_38b_row = models_tmp / "Anima-Gem-3.8B-v1-int8-rowwise.safetensors"
     q_38b_rot = models_tmp / "Anima-Gem-3.8B-v1-int8-convrot.safetensors"
 
-    q_meta = {
-        "29b_rowwise": quantize_checkpoint_int8(bf16_29b, q_29b_row, convrot=False),
-        "29b_convrot": quantize_checkpoint_int8(bf16_29b, q_29b_rot, convrot=True, groupsize=256),
-        "38b_rowwise": quantize_checkpoint_int8(bf16_38b, q_38b_row, convrot=False),
-        "38b_convrot": quantize_checkpoint_int8(bf16_38b, q_38b_rot, convrot=True, groupsize=256),
-    }
+    q_meta: Dict[str, Any] = {}
+    q_meta["29b_convrot"] = quantize_checkpoint_int8(bf16_29b, q_29b_rot, convrot=True, groupsize=256)
+    if not args.skip_29b:
+        q_meta["29b_rowwise"] = quantize_checkpoint_int8(bf16_29b, q_29b_row, convrot=False)
+    q_meta["38b_rowwise"] = quantize_checkpoint_int8(bf16_38b, q_38b_row, convrot=False)
+    q_meta["38b_convrot"] = quantize_checkpoint_int8(bf16_38b, q_38b_rot, convrot=True, groupsize=256)
 
-    stats_29b = run_bench_29b(
-        comfy_dir,
-        {"bf16": bf16_29b, "int8_rowwise": q_29b_row, "int8_convrot": q_29b_rot},
-        out_dir,
-    )
+    stats_29b: Dict[str, Any] = {}
+    if not args.skip_29b:
+        stats_29b = run_bench_29b(
+            comfy_dir,
+            {"bf16": bf16_29b, "int8_rowwise": q_29b_row, "int8_convrot": q_29b_rot},
+            out_dir,
+        )
+    else:
+        print("\n[Skipping 2.9B benchmark as requested — already verified int8_convrot winner!]", flush=True)
+
     stats_38b = run_bench_38b(
         comfy_dir,
         {"bf16": bf16_38b, "int8_rowwise": q_38b_row, "int8_convrot": q_38b_rot},
@@ -521,11 +561,16 @@ def main() -> None:
     # Save ONLY the highest-fidelity winning INT8 file per model to Google Drive
     import shutil
     winners = {}
-    for tag, stats, row_p, rot_p, out_name in (
-        ("29b", stats_29b, q_29b_row, q_29b_rot, "Anima-Gem-2.9B-v3-int8.safetensors"),
-        ("38b", stats_38b, q_38b_row, q_38b_rot, "Anima-Gem-3.8B-v1-int8.safetensors"),
+    # 2.9B winner: always int8_convrot if skipped, else highest PSNR
+    best_29b_arm = "int8_convrot" if args.skip_29b else (
+        "int8_convrot" if stats_29b["int8_convrot"]["mean_psnr_db"] >= stats_29b["int8_rowwise"]["mean_psnr_db"] else "int8_rowwise"
+    )
+    best_38b_arm = "int8_convrot" if stats_38b["int8_convrot"]["mean_psnr_db"] >= stats_38b["int8_rowwise"]["mean_psnr_db"] else "int8_rowwise"
+
+    for tag, best_arm, row_p, rot_p, out_name in (
+        ("29b", best_29b_arm, q_29b_row, q_29b_rot, "Anima-Gem-2.9B-v3-int8.safetensors"),
+        ("38b", best_38b_arm, q_38b_row, q_38b_rot, "Anima-Gem-3.8B-v1-int8.safetensors"),
     ):
-        best_arm = "int8_convrot" if stats["int8_convrot"]["mean_psnr_db"] >= stats["int8_rowwise"]["mean_psnr_db"] else "int8_rowwise"
         src_best = rot_p if best_arm == "int8_convrot" else row_p
         dst_best = winners_dir / out_name
         shutil.copy2(src_best, dst_best)
