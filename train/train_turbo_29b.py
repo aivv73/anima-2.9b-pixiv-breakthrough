@@ -684,6 +684,8 @@ def main() -> None:
     ap.add_argument("--comfy-dir", type=Path, default=Path("/content/ComfyUI"))
     ap.add_argument("--num-pairs", type=int, default=480, help="Stage-1 teacher (eps, x0) pairs")
     ap.add_argument("--pair-bs", type=int, default=8, help="Batch size for teacher pair generation")
+    ap.add_argument("--reflow-bs", type=int, default=2, help="Micro-batch size for Stage-1 Reflow (auto-accum to eff_bs=8)")
+    ap.add_argument("--dmd-bs", type=int, default=1, help="Micro-batch size for Stage-2 DMD2 (auto-accum to eff_bs=4)")
     ap.add_argument("--reflow-steps", type=int, default=500, help="Stage-1 Reflow warmup optimizer steps")
     ap.add_argument("--critic-warmup", type=int, default=80, help="Stage-2 initial critic-only steps")
     ap.add_argument("--dmd-steps", type=int, default=600, help="Stage-2 DMD2 generator updates")
@@ -880,11 +882,12 @@ def main() -> None:
 
         t_s1 = time.perf_counter()
         loss_ema = 0.0
+        reflow_accum = max(1, 8 // args.reflow_bs)
         for step in range(1, args.reflow_steps + 1):
             opt_s1.zero_grad(set_to_none=True)
             step_loss = 0.0
-            for _ in range(2):  # bs=4 x accum=2 -> eff_bs=8
-                eps, x0, emb, bw, bh = sample_reflow_batch(4)
+            for _ in range(reflow_accum):  # eff_bs=8 regardless of GPU VRAM
+                eps, x0, emb, bw, bh = sample_reflow_batch(args.reflow_bs)
                 bsz = eps.shape[0]
                 # 50% exact 8-step Euler nodes, 50% continuous shifted logit-normal
                 if random.random() < 0.5:
@@ -905,7 +908,7 @@ def main() -> None:
                         padding_mask=pad_mask,
                         return_dict=False,
                     )[0].float()
-                    loss = F.mse_loss(v_pred, v_target) / 2.0
+                    loss = F.mse_loss(v_pred, v_target) / float(reflow_accum)
                 loss.backward()
                 step_loss += float(loss.item())
 
@@ -983,8 +986,9 @@ def main() -> None:
     # 2A: Critic-only warmup so fake_score starts calibrated
     t_cw = time.perf_counter()
     c_losses = []
+    cw_bs = min(4, args.reflow_bs)
     for cw in range(1, args.critic_warmup + 1):
-        c_losses.append(run_critic_update(bsz=4))
+        c_losses.append(run_critic_update(bsz=cw_bs))
         if cw % 20 == 0 or cw == args.critic_warmup:
             print(
                 f"  [Critic Warmup {cw:3d}/{args.critic_warmup}] loss={sum(c_losses[-20:])/len(c_losses[-20:]):.4f} "
@@ -996,22 +1000,23 @@ def main() -> None:
     t_dmd = time.perf_counter()
     dmd_ema, crit_ema, anch_ema = 0.0, 0.0, 0.0
     neg_gpu = neg_embed.to(device=device, dtype=torch.bfloat16)
+    dmd_accum = max(1, 4 // args.dmd_bs)
 
     for step in range(1, args.dmd_steps + 1):
         # 1) Critic updates (TTUR)
         c_step = 0.0
         for _ in range(args.critic_steps):
-            c_step += run_critic_update(bsz=2)
+            c_step += run_critic_update(bsz=args.dmd_bs)
         c_step /= args.critic_steps
 
-        # 2) Student generator update (bs=2 x accum=2 -> eff_bs=4)
+        # 2) Student generator update (eff_bs=4)
         set_adapter_grads(peft_model, "student")
         opt_gen.zero_grad(set_to_none=True)
         dmd_acc = 0.0
         anch_acc = 0.0
 
-        for acc_i in range(2):
-            bsz = 2
+        for acc_i in range(dmd_accum):
+            bsz = args.dmd_bs
             emb, bw, bh = sample_prompt_batch(bsz)
             eps = torch.randn((bsz, 16, 1, bh // 8, bw // 8), device=device, dtype=torch.float32)
             sched, k_idx = sample_dmd_schedule()
@@ -1066,7 +1071,7 @@ def main() -> None:
             set_adapter_grads(peft_model, "student")
             loss_dmd = 0.5 * F.mse_loss(x_gen, dmd_target)
             if step == 1 and acc_i == 0:
-                (loss_dmd / 2.0).backward()
+                (loss_dmd / float(dmd_accum)).backward()
                 dmd_gnorm = sum(p.grad.detach().float().norm().item() for p in student_params if p.grad is not None)
                 assert dmd_gnorm > 0.0, "FATAL: DMD2 loss produced zero gradients on student_params!"
                 print(f"  [Sanity] Step-1 pure DMD2 grad_norm={dmd_gnorm:.4f} (verified non-zero!)", flush=True)
@@ -1092,11 +1097,11 @@ def main() -> None:
                     )[0].float()
                     loss_anch = F.mse_loss(a_v, a_eps - a_x0)
 
-            rem_loss = (args.anchor_weight * loss_anch if dmd_done else (loss_dmd + args.anchor_weight * loss_anch)) / 2.0
+            rem_loss = (args.anchor_weight * loss_anch if dmd_done else (loss_dmd + args.anchor_weight * loss_anch)) / float(dmd_accum)
             if rem_loss.requires_grad:
                 rem_loss.backward()
-            dmd_acc += float(loss_dmd.item()) / 2.0
-            anch_acc += float(loss_anch.item()) / 2.0
+            dmd_acc += float(loss_dmd.item()) / float(dmd_accum)
+            anch_acc += float(loss_anch.item()) / float(dmd_accum)
 
         torch.nn.utils.clip_grad_norm_(student_params, 1.0)
         opt_gen.step()
