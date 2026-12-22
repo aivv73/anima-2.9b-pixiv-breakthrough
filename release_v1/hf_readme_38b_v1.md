@@ -122,6 +122,14 @@ If you apply a 28-block (2B) or 40-block (2.9B) LoRA with a plain `Load LoRA` no
 
 ---
 
+## Zero-Shot Character & Pose Reference (`Anima-Role-Ref-KV`)
+
+**`Anima-Gem-3.8B v1`** is **natively supported** by **[`AnticPan/Anima-Role-Ref-KV`](https://huggingface.co/AnticPan/Anima-Role-Ref-KV)** (`v3.1` & `v2.0` — upstream 52-block `28 → 52` routing merged and verified on `Anima-Gem-3.8B v1`!):
+- Plug in **1 character reference image** (and optionally a **pose reference image**) to keep consistent OC / character identity across scenes — **no character LoRA training required**.
+- Works seamlessly with the bundled `Semantic Connector v2` in ComfyUI (`comfyui-anima-3-8B`).
+
+---
+
 ## Bonus: Instant 4MP Upscaling in ~0.4s with Steppe 2.0
 
 Because Anima-3.8B uses the **Wan 2.1 VAE** latent space (`qwen_image_vae`), you can drop **[ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe)** (`Steppe 2.0`) directly between `KSampler` and `VAEDecode` for a **1-step 2× latent upscale to ~4MP** with zero face drift and zero ESRGAN over-sharpening:

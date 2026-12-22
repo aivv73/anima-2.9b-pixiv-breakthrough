@@ -133,6 +133,15 @@ Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Ani
 
 ---
 
+## Zero-Shot Character, Pose & Style Reference (No Character LoRA Needed)
+
+Both **`Anima-Gem-2.9B-v3.safetensors` (BF16)** and **`Anima-Gem-2.9B-v3-int8.safetensors` (INT8)** are verified end-to-end with zero-shot KV reference adapters in ComfyUI:
+
+- **[`AnticPan/Anima-Role-Ref-KV`](https://huggingface.co/AnticPan/Anima-Role-Ref-KV) (`v3.1` & `v2.0`):** Single-image **character + pose reference** without training a character LoRA (works out-of-the-box on both BF16 and INT8 with automatic `28 → 40` block routing).
+- **[`ArcAnima/SnapRef`](https://github.com/ArcAnima/SnapRef) (`v3`):** Single-image **character (`char`)**, **character + style (`cs`)**, **style transfer (`style`)**, and mask-free **two-character (`duo`)** reference — works out-of-the-box on both BF16 and INT8 (`char` mode cleanly strips non-2D reference styles while keeping `Anima-Gem`'s pure-2D cel shading).
+
+---
+
 ## `v3` Benchmarks
 
 All `v3` Stage 3b evaluations use position-debiased blind pairwise judging and continuous expected-value scoring via **`gemini-decision-2`** (`Euler`, `steps=30`, `CFG=4.5`, identical seeds on RTX PRO 6000 Blackwell, `0` API-blocked outputs).
