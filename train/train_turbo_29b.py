@@ -556,15 +556,19 @@ def roll_student_multistep_x0(
     t_k = step_sigmas[k_idx]
     t_in = torch.full((bsz,), t_k, device=device, dtype=torch.bfloat16)
     grad_ctx = torch.enable_grad() if with_grad else torch.no_grad()
+    x_k = x.detach()
     with grad_ctx, torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        x_in = x_k.to(torch.bfloat16)
+        if with_grad:
+            x_in = x_in.requires_grad_(True)
         v_k = peft_model(
-            hidden_states=x.detach().to(torch.bfloat16),
+            hidden_states=x_in,
             timestep=t_in,
             encoder_hidden_states=ctx,
             padding_mask=pad_mask,
             return_dict=False,
         )[0].float()
-        x_gen = x.detach() - t_k * v_k
+        x_gen = x_k - t_k * v_k
     return x_gen
 
 
@@ -786,6 +790,7 @@ def main() -> None:
     print(f"[Pairs] Bucket counts: { {k: len(v) for k, v in pairs_by_bucket.items()} }", flush=True)
 
     # 5. Attach PEFT multi-adapter ("student" rank=64 + "critic" rank=32) on ONE frozen base model
+    transformer.enable_gradient_checkpointing()
     student_cfg = LoraConfig(
         r=args.rank,
         lora_alpha=args.rank,
@@ -894,7 +899,7 @@ def main() -> None:
 
                 with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     v_pred = peft_model(
-                        hidden_states=x_t.to(torch.bfloat16),
+                        hidden_states=x_t.to(torch.bfloat16).requires_grad_(True),
                         timestep=sigma.to(torch.bfloat16),
                         encoder_hidden_states=emb,
                         padding_mask=pad_mask,
@@ -963,7 +968,7 @@ def main() -> None:
 
         with torch.amp.autocast("cuda", dtype=torch.bfloat16):
             v_pred = peft_model(
-                hidden_states=x_tau.to(torch.bfloat16),
+                hidden_states=x_tau.to(torch.bfloat16).requires_grad_(True),
                 timestep=tau.to(torch.bfloat16),
                 encoder_hidden_states=emb,
                 padding_mask=pad_mask,
@@ -1079,7 +1084,7 @@ def main() -> None:
                 a_pad = torch.zeros(1, 1, abh, abw, device=device, dtype=torch.bfloat16)
                 with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     a_v = peft_model(
-                        hidden_states=a_xt.to(torch.bfloat16),
+                        hidden_states=a_xt.to(torch.bfloat16).requires_grad_(True),
                         timestep=a_sigma.to(torch.bfloat16),
                         encoder_hidden_states=a_emb,
                         padding_mask=a_pad,
