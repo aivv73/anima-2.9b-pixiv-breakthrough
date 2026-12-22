@@ -33,7 +33,7 @@ import random
 import re
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -687,9 +687,10 @@ def main() -> None:
     ap.add_argument("--reflow-bs", type=int, default=2, help="Micro-batch size for Stage-1 Reflow (auto-accum to eff_bs=8)")
     ap.add_argument("--dmd-bs", type=int, default=1, help="Micro-batch size for Stage-2 DMD2 (auto-accum to eff_bs=4)")
     ap.add_argument("--reflow-steps", type=int, default=500, help="Stage-1 Reflow warmup optimizer steps")
-    ap.add_argument("--critic-warmup", type=int, default=80, help="Stage-2 initial critic-only steps")
-    ap.add_argument("--dmd-steps", type=int, default=600, help="Stage-2 DMD2 generator updates")
-    ap.add_argument("--critic-steps", type=int, default=4, help="Critic updates per generator step (TTUR)")
+    ap.add_argument("--critic-warmup", type=int, default=40, help="Stage-2 initial critic-only steps")
+    ap.add_argument("--dmd-steps", type=int, default=300, help="Stage-2 DMD2 generator updates")
+    ap.add_argument("--critic-steps", type=int, default=3, help="Critic updates per generator step (TTUR via fresh replay)")
+    ap.add_argument("--save-every", type=int, default=100, help="Export LoRA + validation grid + resume state every N DMD2 steps")
     ap.add_argument("--rank", type=int, default=64, help="Student Turbo LoRA rank")
     ap.add_argument("--critic-rank", type=int, default=32, help="Fake-score critic LoRA rank")
     ap.add_argument("--teacher-cfg", type=float, default=4.5)
@@ -698,7 +699,7 @@ def main() -> None:
     ap.add_argument("--shift", type=float, default=3.0)
     ap.add_argument("--reflow-lr", type=float, default=1.5e-4)
     ap.add_argument("--dmd-gen-lr", type=float, default=5e-5)
-    ap.add_argument("--dmd-critic-lr", type=float, default=1e-4)
+    ap.add_argument("--dmd-critic-lr", type=float, default=1.5e-4)
     ap.add_argument("--anchor-weight", type=float, default=0.15)
     ap.add_argument("--ema-decay", type=float, default=0.985)
     ap.add_argument("--seed", type=int, default=20261222)
@@ -783,13 +784,13 @@ def main() -> None:
         device=device,
     )
 
-    # Preload pair paths grouped by bucket for fast Stage-1 & Stage-2 anchor sampling
-    pairs_by_bucket: Dict[Tuple[int, int], List[Path]] = defaultdict(list)
+    # Preload all teacher pairs into CPU RAM (~480 MB total) to eliminate Drive FUSE I/O during training
+    pairs_by_bucket: Dict[Tuple[int, int], List[Tuple[torch.Tensor, torch.Tensor, int]]] = defaultdict(list)
     for pf in pair_files:
         d = torch.load(pf, map_location="cpu", weights_only=True)
-        pairs_by_bucket[(int(d["w"]), int(d["h"]))].append(pf)
+        pairs_by_bucket[(int(d["w"]), int(d["h"]))].append((d["eps"], d["x0"], int(d["p_idx"])))
     bucket_keys = sorted(pairs_by_bucket.keys())
-    print(f"[Pairs] Bucket counts: { {k: len(v) for k, v in pairs_by_bucket.items()} }", flush=True)
+    print(f"[Pairs] Preloaded into RAM. Bucket counts: { {k: len(v) for k, v in pairs_by_bucket.items()} }", flush=True)
 
     # 5. Attach PEFT multi-adapter ("student" rank=64 + "critic" rank=32) on ONE frozen base model
     transformer.enable_gradient_checkpointing()
@@ -831,25 +832,23 @@ def main() -> None:
 
     def sample_dmd_schedule() -> Tuple[List[float], int]:
         """Sample a (schedule, k_idx) pair matching stock ComfyUI 4/6/8-step Euler schedules.
-        Always runs at least 2 Euler steps before the gradient jump (avoiding blurry 1-step collapse)."""
-        m = random.choices([8, 6, 4], weights=[0.55, 0.25, 0.20], k=1)[0]
+        Balanced across 4/6/8 steps and always runs >=1 Euler step before the gradient jump."""
+        m = random.choices([4, 6, 8], weights=[0.40, 0.35, 0.25], k=1)[0]
         sched = schedules_by_steps[m]
-        # 50% exact final step (m-1), 50% mid-to-late step (k >= max(2, m//2))
         if random.random() < 0.5:
             k_idx = m - 1
         else:
-            k_idx = random.randint(max(2, m // 2), m - 1)
+            k_idx = random.randint(max(1, m // 2), m - 1)
         return sched, k_idx
 
     def sample_reflow_batch(bsz: int) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, int, int]:
         bw, bh = random.choice(bucket_keys)
         chosen = random.choices(pairs_by_bucket[(bw, bh)], k=bsz)
         eps_l, x0_l, emb_l = [], [], []
-        for pf in chosen:
-            item = torch.load(pf, map_location="cpu", weights_only=True)
-            eps_l.append(item["eps"])
-            x0_l.append(item["x0"])
-            emb_l.append(train_embeds_cpu[int(item["p_idx"])])
+        for eps_t, x0_t, p_idx in chosen:
+            eps_l.append(eps_t)
+            x0_l.append(x0_t)
+            emb_l.append(train_embeds_cpu[p_idx])
         return (
             torch.stack(eps_l, dim=0).to(device=device, dtype=torch.float32),
             torch.stack(x0_l, dim=0).to(device=device, dtype=torch.float32),
@@ -939,7 +938,7 @@ def main() -> None:
         torch.cuda.empty_cache()
 
     # =========================================================================
-    # STAGE 2: Data-Free DMD2 (Multi-Step Euler + Reflow Anchor + EMA)
+    # STAGE 2: Data-Free DMD2 (Multi-Step Euler + Fresh Replay Critic + EMA)
     # =========================================================================
     print(f"\n================ STAGE 2: DMD2 ({args.critic_warmup} critic warmup + {args.dmd_steps} DMD steps) ================", flush=True)
     opt_gen = torch.optim.AdamW(student_params, lr=args.dmd_gen_lr, betas=(0.9, 0.99), weight_decay=1e-2)
@@ -951,15 +950,13 @@ def main() -> None:
         n: p.detach().clone().float() for n, p in peft_model.named_parameters() if ".student." in n
     }
 
-    def run_critic_update(bsz: int = 2) -> float:
-        emb, bw, bh = sample_prompt_batch(bsz)
-        eps = torch.randn((bsz, 16, 1, bh // 8, bw // 8), device=device, dtype=torch.float32)
-        sched, k_idx = sample_dmd_schedule()
-        # Generate detached fake clean latent from current student
-        peft_model.set_adapter("student")
-        x_gen = roll_student_multistep_x0(peft_model, eps, emb, bw, bh, sched, k_idx, with_grad=False).detach()
+    # Tiny FIFO replay buffer of fresh student `x_gen` batches (stored on CPU in bf16).
+    # Eliminates redundant multi-step student rollouts inside TTUR critic steps (~2.5x speedup!).
+    dmd_accum = max(1, 4 // args.dmd_bs)
+    replay_buf: deque = deque(maxlen=max(6, dmd_accum * 3))
 
-        # Train critic to predict velocity of x_gen
+    def train_critic_on_xgen(x_gen: torch.Tensor, emb: torch.Tensor, bw: int, bh: int) -> float:
+        bsz = x_gen.shape[0]
         set_adapter_grads(peft_model, "critic")
         opt_crit.zero_grad(set_to_none=True)
         tau = sample_flow_sigmas(bsz, device=device, shift=args.shift).clamp(0.02, 0.98)
@@ -983,31 +980,89 @@ def main() -> None:
         opt_crit.step()
         return float(loss_c.item())
 
-    # 2A: Critic-only warmup so fake_score starts calibrated
-    t_cw = time.perf_counter()
-    c_losses = []
-    cw_bs = min(4, args.reflow_bs)
-    for cw in range(1, args.critic_warmup + 1):
-        c_losses.append(run_critic_update(bsz=cw_bs))
-        if cw % 20 == 0 or cw == args.critic_warmup:
-            print(
-                f"  [Critic Warmup {cw:3d}/{args.critic_warmup}] loss={sum(c_losses[-20:])/len(c_losses[-20:]):.4f} "
-                f"({time.perf_counter()-t_cw:.1f}s)",
-                flush=True,
+    def seed_replay_from_student(num_batches: int, bsz: int) -> None:
+        peft_model.set_adapter("student")
+        for _ in range(num_batches):
+            emb, bw, bh = sample_prompt_batch(bsz)
+            eps = torch.randn((bsz, 16, 1, bh // 8, bw // 8), device=device, dtype=torch.float32)
+            sched, k_idx = sample_dmd_schedule()
+            x_gen = roll_student_multistep_x0(peft_model, eps, emb, bw, bh, sched, k_idx, with_grad=False).detach()
+            replay_buf.append((x_gen.cpu().to(torch.bfloat16), emb.detach().cpu(), bw, bh))
+
+    # Resume Stage 2 cleanly if `dmd2_resume.pt` exists
+    resume_pt = out_dir / "dmd2_resume.pt"
+    start_step = 0
+    if resume_pt.exists():
+        ck = torch.load(resume_pt, map_location="cpu", weights_only=False)
+        start_step = int(ck["step"])
+        for n, p in peft_model.named_parameters():
+            if n in ck["lora_state"]:
+                p.data.copy_(ck["lora_state"][n].to(device=p.device, dtype=p.dtype))
+        for n in ema_state:
+            if n in ck["ema_state"]:
+                ema_state[n] = ck["ema_state"][n].to(device=device, dtype=torch.float32)
+        opt_gen.load_state_dict(ck["opt_gen"])
+        opt_crit.load_state_dict(ck["opt_crit"])
+        sched_gen.load_state_dict(ck["sched_gen"])
+        print(f"[Stage 2] Resumed DMD2 state from step {start_step} ({resume_pt})", flush=True)
+        seed_replay_from_student(num_batches=max(4, dmd_accum * 2), bsz=args.dmd_bs)
+    else:
+        # 2A: Fast critic-only warmup on a cached pool of frozen-student rollouts
+        t_cw = time.perf_counter()
+        n_pool = max(8, min(16, args.critic_warmup // 2))
+        print(f"  [Critic Warmup] Pre-rolling {n_pool} frozen-student batches (bs={args.dmd_bs})...", flush=True)
+        warmup_pool: List[Tuple[torch.Tensor, torch.Tensor, int, int]] = []
+        peft_model.set_adapter("student")
+        for _ in range(n_pool):
+            emb, bw, bh = sample_prompt_batch(args.dmd_bs)
+            eps = torch.randn((args.dmd_bs, 16, 1, bh // 8, bw // 8), device=device, dtype=torch.float32)
+            sched, k_idx = sample_dmd_schedule()
+            x_gen = roll_student_multistep_x0(peft_model, eps, emb, bw, bh, sched, k_idx, with_grad=False).detach()
+            entry = (x_gen.cpu().to(torch.bfloat16), emb.detach().cpu(), bw, bh)
+            warmup_pool.append(entry)
+            replay_buf.append(entry)
+
+        c_losses = []
+        for cw in range(1, args.critic_warmup + 1):
+            xg_cpu, emb_cpu, bw, bh = random.choice(warmup_pool)
+            c_losses.append(
+                train_critic_on_xgen(
+                    xg_cpu.to(device=device, dtype=torch.float32),
+                    emb_cpu.to(device=device, dtype=torch.bfloat16),
+                    bw,
+                    bh,
+                )
             )
+            if cw % 20 == 0 or cw == args.critic_warmup:
+                print(
+                    f"  [Critic Warmup {cw:3d}/{args.critic_warmup}] loss={sum(c_losses[-20:])/len(c_losses[-20:]):.4f} "
+                    f"({time.perf_counter()-t_cw:.1f}s)",
+                    flush=True,
+                )
+        del warmup_pool
 
     # 2B: Main DMD2 alternating loop
     t_dmd = time.perf_counter()
     dmd_ema, crit_ema, anch_ema = 0.0, 0.0, 0.0
     neg_gpu = neg_embed.to(device=device, dtype=torch.bfloat16)
-    dmd_accum = max(1, 4 // args.dmd_bs)
 
-    for step in range(1, args.dmd_steps + 1):
-        # 1) Critic updates (TTUR)
+    for step in range(start_step + 1, args.dmd_steps + 1):
+        # 1) Critic updates (TTUR on freshest student outputs from replay_buf — ZERO extra rollouts!)
         c_step = 0.0
-        for _ in range(args.critic_steps):
-            c_step += run_critic_update(bsz=args.dmd_bs)
-        c_step /= args.critic_steps
+        buf_list = list(replay_buf)
+        for ci in range(args.critic_steps):
+            # Prioritize newest generator outputs (last dmd_accum entries), mix older slightly for stability
+            if ci < dmd_accum and len(buf_list) >= dmd_accum:
+                xg_cpu, emb_cpu, bw, bh = buf_list[-(ci + 1)]
+            else:
+                xg_cpu, emb_cpu, bw, bh = random.choice(buf_list)
+            c_step += train_critic_on_xgen(
+                xg_cpu.to(device=device, dtype=torch.float32),
+                emb_cpu.to(device=device, dtype=torch.bfloat16),
+                bw,
+                bh,
+            )
+        c_step /= max(1, args.critic_steps)
 
         # 2) Student generator update (eff_bs=4)
         set_adapter_grads(peft_model, "student")
@@ -1023,6 +1078,7 @@ def main() -> None:
 
             peft_model.set_adapter("student")
             x_gen = roll_student_multistep_x0(peft_model, eps, emb, bw, bh, sched, k_idx, with_grad=True)
+            replay_buf.append((x_gen.detach().cpu().to(torch.bfloat16), emb.detach().cpu(), bw, bh))
 
             # Evaluate real teacher (CFG=4.5) and fake critic (CFG=1.0) at random tau
             with torch.no_grad():
@@ -1070,18 +1126,19 @@ def main() -> None:
             # Restore student adapter before backward / anchor forward
             set_adapter_grads(peft_model, "student")
             loss_dmd = 0.5 * F.mse_loss(x_gen, dmd_target)
-            if step == 1 and acc_i == 0:
+            if step == start_step + 1 and acc_i == 0:
                 (loss_dmd / float(dmd_accum)).backward()
                 dmd_gnorm = sum(p.grad.detach().float().norm().item() for p in student_params if p.grad is not None)
                 assert dmd_gnorm > 0.0, "FATAL: DMD2 loss produced zero gradients on student_params!"
-                print(f"  [Sanity] Step-1 pure DMD2 grad_norm={dmd_gnorm:.4f} (verified non-zero!)", flush=True)
+                print(f"  [Sanity] Step-{step} pure DMD2 grad_norm={dmd_gnorm:.4f} (verified non-zero!)", flush=True)
                 dmd_done = True
             else:
                 dmd_done = False
 
-            # Small on-policy Reflow anchor to preserve pure-2D palette & avoid CFG burn
+            # Small on-policy Reflow anchor once per optimizer step (acc_i == 0) to preserve pure-2D palette
             loss_anch = torch.tensor(0.0, device=device)
-            if args.anchor_weight > 0.0:
+            use_anchor = args.anchor_weight > 0.0 and acc_i == 0
+            if use_anchor:
                 a_eps, a_x0, a_emb, abw, abh = sample_reflow_batch(bsz)
                 a_sigma = grid_ts[torch.randint(0, len(grid_ts), (bsz,), device=device)]
                 a_sv = a_sigma.view(bsz, 1, 1, 1, 1)
@@ -1096,12 +1153,15 @@ def main() -> None:
                         return_dict=False,
                     )[0].float()
                     loss_anch = F.mse_loss(a_v, a_eps - a_x0)
+                anch_acc = float(loss_anch.item())
 
-            rem_loss = (args.anchor_weight * loss_anch if dmd_done else (loss_dmd + args.anchor_weight * loss_anch)) / float(dmd_accum)
+            if dmd_done:
+                rem_loss = args.anchor_weight * loss_anch if use_anchor else torch.tensor(0.0, device=device)
+            else:
+                rem_loss = (loss_dmd / float(dmd_accum)) + (args.anchor_weight * loss_anch if use_anchor else 0.0)
             if rem_loss.requires_grad:
                 rem_loss.backward()
             dmd_acc += float(loss_dmd.item()) / float(dmd_accum)
-            anch_acc += float(loss_anch.item()) / float(dmd_accum)
 
         torch.nn.utils.clip_grad_norm_(student_params, 1.0)
         opt_gen.step()
@@ -1113,13 +1173,14 @@ def main() -> None:
                 if n in ema_state:
                     ema_state[n].mul_(args.ema_decay).add_(p.detach().float(), alpha=1.0 - args.ema_decay)
 
-        dmd_ema = dmd_acc if step == 1 else (0.95 * dmd_ema + 0.05 * dmd_acc)
-        crit_ema = c_step if step == 1 else (0.95 * crit_ema + 0.05 * c_step)
-        anch_ema = anch_acc if step == 1 else (0.95 * anch_ema + 0.05 * anch_acc)
+        dmd_ema = dmd_acc if step == start_step + 1 else (0.95 * dmd_ema + 0.05 * dmd_acc)
+        crit_ema = c_step if step == start_step + 1 else (0.95 * crit_ema + 0.05 * c_step)
+        anch_ema = anch_acc if step == start_step + 1 else (0.95 * anch_ema + 0.05 * anch_acc)
 
-        if step % 25 == 0 or step == 1 or step == args.dmd_steps:
+        if step % 25 == 0 or step == start_step + 1 or step == args.dmd_steps:
+            done_steps = step - start_step
             elapsed = (time.perf_counter() - t_dmd) / 60.0
-            eta = elapsed / step * (args.dmd_steps - step)
+            eta = elapsed / done_steps * (args.dmd_steps - step)
             print(
                 f"  [DMD2 {step:4d}/{args.dmd_steps}] dmd={dmd_acc:.4f} (ema={dmd_ema:.4f}) | "
                 f"critic={c_step:.4f} (ema={crit_ema:.4f}) | anchor={anch_acc:.4f} | "
@@ -1127,11 +1188,22 @@ def main() -> None:
                 flush=True,
             )
 
-        if step % 200 == 0 or step == args.dmd_steps:
+        if step % args.save_every == 0 or step == args.dmd_steps:
             lora_out = out_dir / f"Anima-Gem-2.9B-Turbo-dmd2-step{step:04d}.safetensors"
             export_peft_to_comfy_lora(
                 peft_model, "student", args.rank, lora_out, ema_state=ema_state,
                 meta={"stage": "dmd2_ema", "dmd_step": str(step), "target_steps": str(args.target_steps)},
+            )
+            torch.save(
+                {
+                    "step": step,
+                    "lora_state": {n: p.detach().cpu().clone() for n, p in peft_model.named_parameters() if ".student." in n or ".critic." in n},
+                    "ema_state": {n: t.detach().cpu().clone() for n, t in ema_state.items()},
+                    "opt_gen": opt_gen.state_dict(),
+                    "opt_crit": opt_crit.state_dict(),
+                    "sched_gen": sched_gen.state_dict(),
+                },
+                resume_pt,
             )
             peft_model.set_adapter("student")
             peft_model.eval()
