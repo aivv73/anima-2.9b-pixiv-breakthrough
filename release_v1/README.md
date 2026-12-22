@@ -78,6 +78,7 @@ tags:
 |---|---:|---|
 | **`Anima-Gem-2.9B-v3.safetensors`** | `5,843,204,206` bytes (`5.84 GB`) | **Recommended (`v3`, BF16)** — verified 928 keys (`v2` + `0.25×ΔG1` from `_Luner_` + fresh on-policy C2F-DiffusionNFT trained with `Riemannion` step 100). Drop-in for ComfyUI & Forge Neo.<br>SHA256: `0bae4ce9a7373d419e4cf76b8e5362fb3431004eca6c3abfc7f3aed6cb36aa0a` · AutoV2: `0BAE4CE9A7` |
 | **`Anima-Gem-2.9B-v3-int8.safetensors`** | `3,330,998,110` bytes (`3.33 GB`) | **Fast / Low-VRAM (`v3`, native ComfyUI `INT8-ConvRot`)** — official `comfy-kitchen` QuaRot Hadamard (`g=256`) mixed-precision INT8 on the 400 transformer Attention/MLP layers (`llm_adapter`, AdaLN, norms & embedders kept in pure `BF16`). **4.56 GB peak VRAM**, **1.13× faster than BF16** on A100, virtually identical to BF16 (`PSNR 18.36 dB`, `cos 0.955`). Requires ComfyUI with `comfy-kitchen` on NVIDIA `SM >= 7.5` (GTX 16xx / RTX 20xx–50xx).<br>SHA256: `88bf8144d8a3c137c66073e7d0c5603b4dc173064cd0a1382bb05baee685b961` · AutoV2: `88BF8144D8` |
+| **`Anima-Gem-2.9B-Turbo-LoRA.safetensors`** | `262,292,832` bytes (`262.3 MB`) | **⚡ NEW — Native 40-Layer 4–8 Step Turbo LoRA (`CFG 1.0`)** — 2-stage on-policy **Reflow + Data-Free DMD2** (`rank=64`, `1,200` ComfyUI tensors, patches all `400/400` transformer weights cleanly via stock `Load LoRA (Model Only)`). Verified up to **`15.0×` faster on BF16** and **`16.4×` faster on INT8** (`106.6s → 6.48s` at `4.57 GB` VRAM on Tesla T4) with zero custom nodes and pure-2D fidelity preserved.<br>SHA256: `da3383bb5be1260c1574546d5c90b0db36846549e057cc1da304d76be019a450` · AutoV2: `DA3383BB5B` |
 | `Anima-Gem-2.9B-v2.safetensors` | `5,843,204,206` bytes (`5.84 GB`) | **Previous stable (`v2`)** — BF16, 928 keys (`SilvermoonMix V2.3` + `0.75/0.25` `llm_adapter` + 50/50 pure-LoRA `DiffusionNFT` soup).<br>SHA256: `14f39e64462df4535e92e09708935e1cc72b0d45e5faba8ef38f0eb75ce64ef6` · AutoV2: `14F39E6446` |
 | `Anima-Gem-2.9B-v1.1.safetensors` | `5,843,204,206` bytes (`5.84 GB`) | **100% first-party base (`v1.1`)** — BF16, 928 keys (`v1` transformer + official `anima-base-v1.0` `llm_adapter`, zero third-party merges).<br>SHA256: `7034cf9de189d63effa426ac329f1d6f25791fea9869db2d4ec2eb73535ff5d1` · AutoV2: `7034CF9DE1` |
 | `Anima-Gem-2.9B-v1.safetensors` | `~5.84 GB` | Original `v1` release (retained for backward compatibility / reproducibility). |
@@ -115,6 +116,34 @@ Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Ani
 - Pair character tags with their **series tag** (e.g., `flandre scarlet, touhou`, `lumine, genshin impact`, `kitagawa marin, sono bisque doll wa koi wo suru`). Avoid conflicting hair/outfit tags.
 - Supports `@artist` tags indexed on [anima.mooshieblob.com](https://anima.mooshieblob.com/) or [animadex.net](https://animadex.net/), and handles **no-`@artist` prompts** cleanly in `v3`.
 - Plays nicely with 2.9B LoRAs — and with **standard 2B Anima LoRAs via a block remapper** (see the guide below!).
+
+---
+
+## ⚡ Native 4–8 Step Turbo LoRA (`CFG 1.0`, up to `16.4×` Faster!)
+
+Need rapid iteration or fast generation on consumer GPUs? Drop **`Anima-Gem-2.9B-Turbo-LoRA.safetensors`** (`262 MB`) into `ComfyUI/models/loras/` and attach it with stock **`Load LoRA (Model Only)`** — **no custom nodes or block remapper required** (native 40-layer LoRA, patches all `400/400` transformer Attention & MLP layers on both `BF16` and `INT8`, and also works on other standard 40-layer `Anima-2.9B` checkpoints).
+
+![ComfyUI BF16 vs INT8 Turbo LoRA on Tesla T4](assets/v3_turbo_comfy_bf16_vs_int8.jpg)
+
+### Recommended Turbo Settings (Stock ComfyUI / Forge Neo)
+- **LoRA Strength:** `1.0` (`Load LoRA (Model Only)`)
+- **Steps:** **`6`** *(recommended sweet spot)* · **`4`** *(maximum speed)* · **`8`** *(maximum fine detail)*
+- **CFG:** **`1.0`** *(important — CFG guidance is already distilled into the LoRA)*
+- **Sampler / Scheduler:** **`euler` + `simple`** (native `shift = 3.0`)
+- **Quantization:** Works seamlessly on **`Anima-Gem-2.9B-v3-int8.safetensors`** with virtually identical pixels to BF16!
+
+### Verified Stock ComfyUI Speedup (NVIDIA Tesla T4 · `SM 7.5` · `1 MP` · `euler + simple`)
+
+| Configuration | Steps / CFG | Avg Time / Image | Speedup | Peak VRAM |
+|---|---:|---:|---:|---:|
+| `BF16` *(standard baseline)* | `30 / 4.5` | `106.60 s` | `1.0×` | `6.94 GB` |
+| `BF16 + Turbo LoRA` | `8 / 1.0` | `15.15 s` | **`7.0×`** | `6.94 GB` |
+| `BF16 + Turbo LoRA` | `6 / 1.0` | `10.77 s` | **`9.9×`** | `6.94 GB` |
+| `BF16 + Turbo LoRA` | `4 / 1.0` | `7.11 s` | **`15.0×`** | `6.94 GB` |
+| `INT8 + Turbo LoRA` | `6 / 1.0` | `9.72 s` | **`11.0×`** | **`4.57 GB`** |
+| **`INT8 + Turbo LoRA`** | **`4 / 1.0`** | **`6.48 s`** | **`16.4×`** | **`4.57 GB`** |
+
+*Trained via 2-stage on-policy **Reflow Warmup (500 steps) → Data-Free DMD2 (300 steps, EMA + `0.15` Reflow anchor)** directly on `Anima-Gem-2.9B v3` (`rank=64`, all 40 blocks) so crisp 2D lineart, multi-character layout, and `@artist` styles transfer cleanly without CFG burn.*
 
 ---
 
@@ -282,7 +311,7 @@ pipe = pipe_mod.AnimaTextToImagePipeline(
 
 ## Support Development / 開発支援
 
-All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Turbo LoRA 4–8 steps**, **Anima-Gem-3.8B v2**, and ecosystem patches) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
+All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Anima-Gem-3.8B Turbo LoRA**, **Anima-Gem-3.8B v2**, and improved quantization) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
 
 > **日本語:** Anima-Gemシリーズのモデル・INT8版・Turbo LoRAはすべて無料公開を続けます。次期モデル学習用のGPUレンタル費用へのご支援は **[Boosty (`boosty.to/aivv73`)](https://boosty.to/aivv73)** よりお願いいたします（※海外カード決済時は通貨を **USD** に設定してください）。
 
