@@ -27,7 +27,7 @@ tags:
 
 # Anima-Gem-2.9B (`v3`, `v2` & `v1.1`)
 
-[![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--2.9B-1971c2?style=flat-square)](https://civitai.com/models/3086582) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
+[![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--2.9B-1971c2?style=flat-square)](https://civitai.com/models/3086582) [![Discord](https://img.shields.io/badge/Discord-RU%20Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/cHmzfB8mkN) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
 
 > **NEW — Looking for the 52-layer `Qwen3.5-4B` flagship?** Check out **[`aivv73/Anima-Gem-3.8B`](https://huggingface.co/aivv73/Anima-Gem-3.8B)** — our new all-in-one single-file (`8.81 GB`) `Anima-3.8B` release with `Qwen3.5-4B` + embedded Semantic Connector v2, winning **`15W / 6T / 3L (+0.242)`** vs. `DeltaMix V6_clean` and **`7W / 3T / 2L (+0.195)`** vs. `Anima-Gem-2.9B v3`!
 
@@ -309,9 +309,10 @@ pipe = pipe_mod.AnimaTextToImagePipeline(
 
 ---
 
-## Support Development / 開発支援
+## Community & Support / コミュニティ・開発支援
 
-All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Anima-Gem-3.8B Turbo LoRA**, **Anima-Gem-3.8B v2**, and improved quantization) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
+- **Discord (RU / EN Anima Community):** **[Russian Underground Waifu Enjoyers](https://discord.gg/cHmzfB8mkN)** — early test builds, ComfyUI/reForge help, LoRA/INT8 tips & showcases.
+- **Support GPU Training:** All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Anima-Gem-3.8B Turbo LoRA**, **Anima-Gem-3.8B v2**, and improved quantization) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
 
 > **日本語:** Anima-Gemシリーズのモデル・INT8版・Turbo LoRAはすべて無料公開を続けます。次期モデル学習用のGPUレンタル費用へのご支援は **[Boosty (`boosty.to/aivv73`)](https://boosty.to/aivv73)** よりお願いいたします（※海外カード決済時は通貨を **USD** に設定してください）。
 

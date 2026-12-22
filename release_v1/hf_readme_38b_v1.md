@@ -26,7 +26,7 @@ tags:
 
 # Anima-Gem-3.8B (`v1`)
 
-[![Live Demo](https://img.shields.io/badge/🤗%20Live%20Demo-ZeroGPU%20Space-ffd21e?style=flat-square)](https://huggingface.co/spaces/hugging-apps/anima-gem-3-8b) [![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--3.8B-1971c2?style=flat-square)](https://civitai.com/models/3090449) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
+[![Live Demo](https://img.shields.io/badge/🤗%20Live%20Demo-ZeroGPU%20Space-ffd21e?style=flat-square)](https://huggingface.co/spaces/hugging-apps/anima-gem-3-8b) [![Civitai](https://img.shields.io/badge/Civitai-Anima--Gem--3.8B-1971c2?style=flat-square)](https://civitai.com/models/3090449) [![Discord](https://img.shields.io/badge/Discord-RU%20Community-5865F2?style=flat-square&logo=discord&logoColor=white)](https://discord.gg/cHmzfB8mkN) [![Boosty](https://img.shields.io/badge/Support%20GPU%20Training-Boosty-f15f2c?style=flat-square)](https://boosty.to/aivv73)
 
 **Pure 2D Japanese Pixiv anime** checkpoint on the 52-layer **Anima-3.8B** architecture (`CosmosTransformer3DModel 52L` + **`Qwen3.5-4B`** + **Semantic Connector v2** + `AnimaLLMAdapter` + Wan 2.1 VAE).
 
@@ -190,9 +190,10 @@ Per-group blind H2H of **`Anima-Gem-3.8B v1`** vs. `DeltaMix V6_clean`:
 
 ---
 
-## Support Development / 開発支援
+## Community & Support / コミュニティ・開発支援
 
-All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Turbo LoRA 4–8 steps**, **Anima-Gem-3.8B v2**, and ecosystem patches) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
+- **Discord (RU / EN Anima Community):** **[Russian Underground Waifu Enjoyers](https://discord.gg/cHmzfB8mkN)** — early test builds, ComfyUI/reForge help, LoRA/INT8 tips & showcases.
+- **Support GPU Training:** All **Anima-Gem** checkpoints, INT8 quants, and LoRAs stay **100% free & open-weights** on Hugging Face and Civitai. If these models help your art or projects, you can help fund A100 / H100 GPU hours for upcoming releases (**Anima-Gem-3.8B Turbo LoRA**, **Anima-Gem-3.8B v2**, and ecosystem patches) on **[Boosty](https://boosty.to/aivv73)** *(select **USD `$`** at checkout for international Visa / Mastercard)*.
 
 > **日本語:** Anima-Gemシリーズのモデル・INT8版・Turbo LoRAはすべて無料公開を続けます。次期モデル学習用のGPUレンタル費用へのご支援は **[Boosty (`boosty.to/aivv73`)](https://boosty.to/aivv73)** よりお願いいたします（※海外カード決済時は通貨を **USD** に設定してください）。
 
