@@ -344,7 +344,9 @@ def run_bench_38b(comfy_dir: Path, models_map: Dict[str, Path], out_dir: Path) -
             native = UnifiedPrompt._encode_native(clip06, p["prompt"])
             sem_states, sem_mask = UnifiedPrompt._encode_semantic_layers(clip4b, p["prompt"])
             neg = ce.encode(clip06, p["neg"])[0]
-            raw_cache[p["id"]] = (native, sem_states.cpu(), sem_mask.cpu(), neg)
+            sem_states_cpu = [t.cpu() if torch.is_tensor(t) else t for t in sem_states] if isinstance(sem_states, list) else sem_states.cpu()
+            sem_mask_cpu = sem_mask.cpu() if torch.is_tensor(sem_mask) else sem_mask
+            raw_cache[p["id"]] = (native, sem_states_cpu, sem_mask_cpu, neg)
     mm.unload_all_models()
     mm.soft_empty_cache()
 
