@@ -130,7 +130,15 @@ If you apply a 28-block (2B) or 40-block (2.9B) LoRA with a plain `Load LoRA` no
 
 ---
 
-## Bonus: Instant 4MP Upscaling in ~0.4s with Steppe 2.0
+## Bonus: Native 1-Pass 4MP Generation & ~0.4s Upscaling
+
+Two verified ways to get razor-sharp **~4MP (`2K`)** outputs from `Anima-Gem-3.8B v1`:
+
+### Option A — Native 1-Pass 4MP LoRA (`Anima Native 2K` by `Mike_832`, No Hires Fix!)
+- **[`Anima Native 2K — 1-Pass 4MP (Anima-Gem-3.8B v1.0)`](https://civitai.com/models/3087556?modelVersionId=3528954)** (`anima_native_2k_gem38b_v1.safetensors`, `70 MB`): a native **52-layer** DPO utility LoRA trained specifically on `Anima-Gem-3.8B v1`!
+- Unlocks razor-sharp **1-pass native `2K–4.8MP`** generation (`2048×2048`, `1664×2496`, `2560×1408`, `2688×1152`) directly with stock `Load LoRA` (no remapper, no Hires Fix, no TiledDiffusion — pair with `VAEDecodeTiled` on lower-VRAM cards).
+
+### Option B — Instant 4MP Upscaling in ~0.4s with Steppe 2.0
 
 Because Anima-3.8B uses the **Wan 2.1 VAE** latent space (`qwen_image_vae`), you can drop **[ComfyUI-Steppe](https://github.com/TensorForger/ComfyUI-Steppe)** (`Steppe 2.0`) directly between `KSampler` and `VAEDecode` for a **1-step 2× latent upscale to ~4MP** with zero face drift and zero ESRGAN over-sharpening:
 
