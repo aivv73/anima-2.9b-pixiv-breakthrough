@@ -18,6 +18,7 @@ tags:
   - anima-gem
   - comfyui
   - forge-neo
+  - reforge
   - diffusers
   - flow-matching
   - diffusion-nft
@@ -95,11 +96,12 @@ Required shared components for ComfyUI / Forge Neo (from **[circlestone-labs/Ani
 
 ## Quick Start
 
-### ComfyUI & SD WebUI Forge Neo
-1. Update **ComfyUI** to `>= 0.33.1` (native `Anima-2.9B` support) — or install [ComfyUI-Anima-2.9B](https://github.com/gazingstars123/ComfyUI-Anima-2.9B) on older versions. Forge Neo is natively supported.
-2. Put `Anima-Gem-2.9B-v3.safetensors` into `models/diffusion_models/` (ComfyUI) or `models/Stable-diffusion/` (Forge Neo).
-3. Load `qwen_3_06b_base.safetensors` as Text Encoder (`anima`) and `qwen_image_vae.safetensors` as VAE.
-4. No separate `llm_adapter` file is required — it is bundled directly inside the `.safetensors` file.
+### ComfyUI, SD WebUI reForge & Forge Neo
+1. **ComfyUI:** Update to `>= 0.33.1` (native `Anima-2.9B` support) — or install [ComfyUI-Anima-2.9B](https://github.com/gazingstars123/ComfyUI-Anima-2.9B) on older versions.
+2. **SD WebUI reForge / Forge Neo:** Both natively support `Anima-Gem-2.9B` out of the box — and **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** includes built-in native `2B → 2.9B` LoRA block remapping!
+3. Put `Anima-Gem-2.9B-v3.safetensors` into `models/diffusion_models/` (ComfyUI) or `models/Stable-diffusion/` (reForge / Forge Neo).
+4. Load `qwen_3_06b_base.safetensors` as Text Encoder (`anima`) and `qwen_image_vae.safetensors` as VAE.
+5. No separate `llm_adapter` file is required — it is bundled directly inside the `.safetensors` file.
 
 ### Recommended Settings
 - **Steps:** `28–50` (`v3` benchmarks run at `30`)
@@ -143,6 +145,8 @@ Need rapid iteration or fast generation on consumer GPUs? Drop **`Anima-Gem-2.9B
 | `INT8 + Turbo LoRA` | `6 / 1.0` | `9.72 s` | **`11.0×`** | **`4.57 GB`** |
 | **`INT8 + Turbo LoRA`** | **`4 / 1.0`** | **`6.48 s`** | **`16.4×`** | **`4.57 GB`** |
 
+*(Also verified locally on a **6 GB GTX 1660 (`SM 7.5`)** with desktop apps open: `INT8 + Turbo LoRA` renders `896×1152` in **`33.3 s` (4 steps, `3.67 GB` peak VRAM)** and **`42.9 s` (6 steps, `3.72 GB` peak VRAM)**!)*
+
 *Trained via 2-stage on-policy **Reflow Warmup (500 steps) → Data-Free DMD2 (300 steps, EMA + `0.15` Reflow anchor)** directly on `Anima-Gem-2.9B v3` (`rank=64`, all 40 blocks) so crisp 2D lineart, multi-character layout, and `@artist` styles transfer cleanly without CFG burn.*
 
 ---
@@ -153,9 +157,10 @@ Need rapid iteration or fast generation on consumer GPUs? Drop **`Anima-Gem-2.9B
 `Anima 2B` has **28 transformer blocks (`0..27`)**, whereas `Anima-2.9B` has **40 blocks (`0..39`)** created by interleaving 12 new `G1` blocks at indices `[2, 5, 8, 11, 14, 17, 21, 24, 27, 30, 33, 36]`. If you plug a 28-block 2B LoRA into a stock ComfyUI `Load LoRA` node on a 40-block checkpoint, block indices `>= 2` get shifted onto the wrong physical layers — making character LoRAs look broken or weak.
 
 **How to use existing 2B LoRAs cleanly on `Anima-Gem-2.9B` (on-the-fly, no retraining needed):**
-- **Option 1 — [`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(recommended)*:** Dedicated bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet remapper nodes for ComfyUI.
-- **Option 2 — [`ComfyUI-Lora-Manager`](https://github.com/willmiao/ComfyUI-Lora-Manager):** Built-in `anima_legacy_remap` option right inside its standard `Lora Loader` / `Lora Text Loader` nodes.
-- **Option 3 — [`ComfyUI-Anima-LoRA-ControlNet-Patch`](https://github.com/INuBq8/ComfyUI-Anima-LoRA-ControlNet-Patch):** Automatic transparent patch for 28 / 40 / 52 block architectures with your existing workflow nodes.
+- **SD WebUI reForge *(built-in!)*:** **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** natively remaps 2B Anima LoRAs onto `2.9B` (40L) and `3.8B` (52L) out of the box — no extra extension needed!
+- **ComfyUI Option 1 — [`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(recommended)*:** Dedicated bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet remapper nodes for ComfyUI.
+- **ComfyUI Option 2 — [`ComfyUI-Lora-Manager`](https://github.com/willmiao/ComfyUI-Lora-Manager):** Built-in `anima_legacy_remap` option right inside its standard `Lora Loader` / `Lora Text Loader` nodes.
+- **ComfyUI Option 3 — [`ComfyUI-Anima-LoRA-ControlNet-Patch`](https://github.com/INuBq8/ComfyUI-Anima-LoRA-ControlNet-Patch):** Automatic transparent patch for 28 / 40 / 52 block architectures with your existing workflow nodes.
 - **Tips:**
   - Start at **`0.8–1.0`** LoRA strength (remapped 2B LoRAs apply cleanly to the 28 inherited stem blocks while leaving the 12 `G1` blocks untouched).
   - For **native 2.9B LoRAs** (40 blocks), load them directly with ComfyUI's standard `Load LoRA` node — no remapper needed.

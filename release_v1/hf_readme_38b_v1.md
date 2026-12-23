@@ -20,6 +20,7 @@ tags:
   - qwen3.5
   - comfyui
   - forge-neo
+  - reforge
   - flow-matching
   - task-arithmetic
 ---
@@ -78,8 +79,9 @@ Required shared components (download once):
 4. Use the **`Anima 3.8B`** loader & unified prompt nodes from `comfyui-anima-3-8B` (connecting both `qwen_3_06b_base` and `qwen35_4b`). **No separate connector file or attach node is needed** — the 190-tensor Semantic Connector v2 is already embedded inside `Anima-Gem-3.8B-v1.safetensors`.
 5. **Precision tip — use `bf16` (NOT `fp16`)!** All native weights and norms are `bfloat16`. Running in `bf16` is **~8–10% faster** on Ampere/Ada/Blackwell GPUs than `fp16` and avoids half-precision overflow in the 52-layer attention/norm stack.
 
-### SD WebUI Forge Neo
-- Place `Anima-Gem-3.8B-v1.safetensors` in `models/Stable-diffusion/`, select `qwen35_4b.safetensors` as Text Encoder and `qwen_image_vae.safetensors` as VAE, and run with `bf16`.
+### SD WebUI reForge & Forge Neo
+- **[SD WebUI reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge):** Supports **`Anima-Gem-3.8B` out of the box** — including **built-in native `2B → 3.8B` LoRA block remapping** (no extra plugins needed)!
+- **Forge Neo:** Place `Anima-Gem-3.8B-v1.safetensors` in `models/Stable-diffusion/`, select `qwen35_4b.safetensors` as Text Encoder and `qwen_image_vae.safetensors` as VAE, and run with `bf16`.
 
 ### Recommended Generation Settings
 - **Sampler / Scheduler:** `res_multistep` + `beta` *(also works nicely with `euler` + `sgm_uniform` or `er_sde` + `simple`)*
@@ -112,7 +114,8 @@ Required shared components (download once):
 If you apply a 28-block (2B) or 40-block (2.9B) LoRA with a plain `Load LoRA` node, its block indices land on the wrong physical layers.
 
 **How to run existing 2B & 2.9B LoRAs on `Anima-Gem-3.8B` right now (on-the-fly, no retraining):**
-- **[`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(recommended)*:** Bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet block-index remapping for ComfyUI.
+- **SD WebUI reForge *(built-in!)*:** **[reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge)** supports `Anima-Gem-3.8B` and native `2B → 3.8B` LoRA remapping right out of the box!
+- **[`ComfyUI-Anima-Remap`](https://github.com/shin131002/ComfyUI-Anima-Remap) *(ComfyUI, recommended)*:** Bidirectional `28 ↔ 40 ↔ 52` LoRA & ControlNet block-index remapping for ComfyUI.
 - **[`ComfyUI-Anima-3.8B-LoRA-Bridge`](https://github.com/Lakeside529/ComfyUI-Anima-3.8B-LoRA-Bridge):** Purpose-built bridge routing 2B (28L) and 2.9B (40L) LoRAs directly onto their matching blocks in 52-layer `Anima-3.8B`.
 - **[`ComfyUI-Lora-Manager`](https://github.com/willmiao/ComfyUI-Lora-Manager):** Built-in `anima_legacy_remap` inside its `Lora Loader` / `Lora Text Loader` nodes.
 - **[`ComfyUI-Anima-LoRA-ControlNet-Patch`](https://github.com/INuBq8/ComfyUI-Anima-LoRA-ControlNet-Patch):** Automatic dynamic patch across 28 / 40 / 52 block architectures.
